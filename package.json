@@ -1,0 +1,13 @@
+{
+  "name": "dexterity-arsenal-module1-member3-backend",
+  "version": "1.0.0",
+  "description": "Live Video Communication Backend - Module 1 Member 3",
+  "main": "backend_member3.js",
+  "scripts": {
+    "start": "node backend_member3.js",
+    "dev": "node --watch backend_member3.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
