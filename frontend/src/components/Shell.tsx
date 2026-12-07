@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap } from "lucide-react";
+import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, Badge, Button, cx } from "./ui";
 import { useAuth } from "@/lib/auth";
@@ -15,6 +15,8 @@ const NAV = [
   { href: "/marketplace", label: "Market Place", icon: Store },
   { href: "/sessions", label: "Sessions", icon: CalendarDays },
   { href: "/subscriptions", label: "Subscriptions", icon: Crown },
+  { href: "/skill-exchange", label: "Skill Exchange", icon: ArrowLeftRight }, // [M1] Member 1
+  { href: "/resume-parser", label: "Resume Parser", icon: FileText }, // [M4] Member 4
 ];
 const INSTRUCTOR_NAV = [
   { href: "/instructor/availability", label: "My Availability", icon: CalendarPlus },

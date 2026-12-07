@@ -70,3 +70,33 @@ Admin lists unverified instructors, approves one (learner calling this gets **40
 ```bash
 npx newman run backend/postman/Dexterity-Arsenal.postman_collection.json
 ```
+
+
+## [M1] Folder 4 - Skill Exchange & Partner Matching (Rawnak)
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-2 | Login Rawnak / Tanvir Ahmed | 200 | Stores `rawnakToken`, `partnerToken`, `partnerId` |
+| 3 | My skills | 200 | Teach + learn lists, preferences, profile % |
+| 4-6 | Add skill / add again / bad level | 201 / **409** / **422** | Create + duplicate + validation |
+| 7-8 | Update / remove skill | 200 | Edit level, years, note; delete |
+| 9 | Save preferences | 200 | Format, session type, days, time, languages |
+| 10-11 | Find partners / filtered | 200, best match first | Matching engine + filters |
+| 12 | Partner profile | 200, `match.reasons` | "Why you're a 91% match" |
+| 13-15 | Send / send again / sender accepts | 201 / **409** / **403** | Request + duplicate + permission |
+| 16-17 | Partner's inbox / partner accepts | 200 | Exchange created with first session |
+| 18-19 | Active exchanges / complete session | 200 | Progress 1 of 6 |
+| 20-22 | Decline a seeded request / archived | 200 | Decline + archive |
+
+## [M4] Folder 5 - AI Resume Parsing (Abdullah)
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-3 | Login Abdullah / Admin, parser mode | 200 | `local` unless Affinda keys are set |
+| 4 | Upload resume (form-data `resume`) | 201 | PDF/DOCX ≤ 10 MB |
+| 5-7 | Parse / status / extracted data | 200 | Skills, experience, education, certifications + confidence |
+| 8 | Admin reads Abdullah's resume | **403** | Owner-only |
+| 9 | Edit extracted skills | 200 | Review step |
+| 10 | Submit before building profile | **409** | Must apply resume first |
+| 11-12 | Apply resume / my profile | 200 | Auto-populated profile + strength |
+| 13 | Attach certificate proof (form-data `proof`) | 200 | Proof → strength goes up |
+| 14-17 | Bad URL / submit / submit again / get request | **422** / 201 / **409** / 200 | Verification request VR-xxxxx |
+| 18-20 | Admin pending / approve / profile verified | 200 | Connects to Member 2's admin verification |

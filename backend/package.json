@@ -25,9 +25,12 @@
     "express": "^5.1.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.13.0",
     "morgan": "^1.10.0",
+    "multer": "^2.5.0",
     "pg": "^8.13.0",
     "stripe": "^17.0.0",
+    "unpdf": "^2.2.3",
     "zod": "^3.25.0"
   },
   "devDependencies": {
@@ -36,6 +39,7 @@
     "@types/express": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.7",
     "@types/morgan": "^1.9.9",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.10",
     "prisma": "7.10.1",

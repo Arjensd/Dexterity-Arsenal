@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Crown, Sparkles } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, CalendarDays, Crown, FileText, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
@@ -45,6 +45,24 @@ export default function HomePage() {
             <div className="grid h-16 w-16 place-items-center rounded-2xl bg-secondary text-white"><Crown className="h-8 w-8" /></div>
             <div className="flex-1"><div className="text-xl font-bold">Join a Live Course</div><div className="text-sub">Weekly live classes, resources and priority Q&amp;A.</div></div>
             <span className="grid h-10 w-10 place-items-center rounded-full bg-secondary-soft text-secondary"><ArrowRight className="h-5 w-5" /></span>
+          </Card>
+        </Link>
+      </div>
+
+      {/* [M1] Skill Exchange  ·  [M4] Resume Parser */}
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <Link href="/skill-exchange">
+          <Card className="flex items-center gap-5 p-5 transition hover:-translate-y-0.5 hover:shadow-pop">
+            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#15803d] text-white"><ArrowLeftRight className="h-8 w-8" /></div>
+            <div className="flex-1"><div className="text-xl font-bold">Swap Skills</div><div className="text-sub">Teach what you know, learn from a matched partner.</div></div>
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-success/15 text-[#15803d]"><ArrowRight className="h-5 w-5" /></span>
+          </Card>
+        </Link>
+        <Link href="/resume-parser">
+          <Card className="flex items-center gap-5 p-5 transition hover:-translate-y-0.5 hover:shadow-pop">
+            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-ink-900 text-white"><FileText className="h-8 w-8" /></div>
+            <div className="flex-1"><div className="text-xl font-bold">Become an Instructor</div><div className="text-sub">Upload your resume — AI builds your profile.</div></div>
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-ink-900"><ArrowRight className="h-5 w-5" /></span>
           </Card>
         </Link>
       </div>

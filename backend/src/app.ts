@@ -12,6 +12,10 @@ import notificationRoutes from "./routes/notifications";
 import sessionRoutes from "./routes/sessions";
 import liveCourseRoutes from "./routes/liveCourses";
 import subscriptionRoutes, { stripeWebhook } from "./routes/subscriptions";
+import skillExchangeRoutes from "./routes/skillExchange"; // [M1] Member 1
+import resumeRoutes from "./routes/resumes"; // [M4] Member 4
+import instructorProfileRoutes from "./routes/instructorProfile"; // [M4] Member 4
+import { parserMode } from "./services/resumeParser"; // [M4] Member 4
 
 export const app = express();
 
@@ -29,6 +33,7 @@ app.get("/api/health", (_req, res) =>
     time: new Date().toISOString(),
     googleCalendar: googleConfigured ? "google" : "mock",
     payments: stripeConfigured ? "stripe" : "mock",
+    resumeParser: parserMode(), // [M4] "affinda" or "local"
   }),
 );
 
@@ -39,6 +44,9 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/live-courses", liveCourseRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
+app.use("/api/skill-exchange", skillExchangeRoutes); // [M1] Skill Exchange & Partner Matching
+app.use("/api/resumes", resumeRoutes); // [M4] Resume upload & parsing
+app.use("/api/instructor-profile", instructorProfileRoutes); // [M4] Auto-filled profile & verification
 
 app.use(notFoundHandler);
 app.use(errorHandler);

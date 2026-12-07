@@ -16,6 +16,9 @@ function dhaka(dayOffset: number, hh: number, mm = 0) {
 
 async function main() {
   await prisma.$transaction([
+    // [M1] + [M4] tables first (they reference users)
+    prisma.verificationRequest.deleteMany(), prisma.resume.deleteMany(), prisma.partnerReview.deleteMany(),
+    prisma.exchange.deleteMany(), prisma.exchangeRequest.deleteMany(), prisma.exchangePreference.deleteMany(), prisma.exchangeSkill.deleteMany(),
     prisma.courseQuestion.deleteMany(), prisma.courseResource.deleteMany(), prisma.liveClass.deleteMany(),
     prisma.subscription.deleteMany(), prisma.subscriptionPlan.deleteMany(), prisma.liveCourse.deleteMany(),
     prisma.sessionBooking.deleteMany(), prisma.availabilitySlot.deleteMany(),
@@ -146,10 +149,106 @@ async function main() {
     },
   });
 
+  await seedSkillExchangeAndResumes(mk, { jubair, nusrat, tanvir, learner });
+
   console.log("Seeded. Accounts (password: " + PASSWORD + "):");
   console.log("  admin@dexterity.test | learner@dexterity.test | learner2@dexterity.test");
   console.log("  jubair@dexterity.test | nusrat@dexterity.test | tanvir@dexterity.test | pending@dexterity.test");
+  console.log("  [M1] rawnak@dexterity.test (Skill Exchange demo) | [M4] abdullah@dexterity.test (Resume Parser demo)");
   void learner; void learner2;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Skill Exchange demo data   ·   [M4] Member 4 – Resume Parser demo account
+// ─────────────────────────────────────────────────────────────────────────────
+type Lvl = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+type ExchangeSeed = {
+  teach: [string, Lvl, number?, string?][];
+  learn: [string, Lvl, string?][];
+  pref: { format: string; sessionType?: string; days: string[]; timeSlot: string; location?: string };
+};
+
+async function seedSkillExchangeAndResumes(
+  mk: (data: Parameters<typeof prisma.user.create>[0]["data"] extends infer D ? Omit<D, "passwordHash"> : never) => ReturnType<typeof prisma.user.create>,
+  existing: { jubair: { id: string }; nusrat: { id: string }; tanvir: { id: string }; learner: { id: string } },
+) {
+  const give = async (userId: string, x: ExchangeSeed, languages: string[], location?: string) => {
+    await prisma.exchangeSkill.createMany({ data: [
+      ...x.teach.map(([name, level, years, note]) => ({ userId, name, level, years: years ?? null, note: note ?? null, type: "TEACH" as const })),
+      ...x.learn.map(([name, level, note]) => ({ userId, name, level, note: note ?? null, type: "LEARN" as const })),
+    ] });
+    await prisma.exchangePreference.create({ data: { userId, sessionType: "ONE_ON_ONE", ...x.pref } });
+    await prisma.user.update({ where: { id: userId }, data: { languages, location } });
+  };
+
+  // [M1] the Skill Exchange demo user
+  const rawnak = await mk({ name: "Amed Rawnak Ishrak Bhuban", email: "rawnak@dexterity.test", phone: "01700000020", role: "LEARNER", headline: "CSE Student · Python tutor", ratingAvg: 4.8, ratingCount: 9, isVerified: true });
+  await give(rawnak.id, {
+    teach: [["Python Programming", "ADVANCED", 3, "Taught 12 peers"], ["Data Structures & Algorithms", "ADVANCED", 2, "CSE coursework + contests"], ["Excel & Data Analysis", "INTERMEDIATE", 1, "Pivot tables, charts"]],
+    learn: [["UI/UX Design", "BEGINNER", "Goal: design app screens in Figma"], ["Guitar", "BEGINNER", "Goal: play basic chords"], ["Public Speaking", "INTERMEDIATE", "Goal: present confidently"]],
+    pref: { format: "ONLINE", days: ["Mon", "Wed", "Sat"], timeSlot: "Evenings · 6–9 PM", location: "Mohakhali, Dhaka" },
+  }, ["Bangla", "English"], "Mohakhali, Dhaka");
+
+  // [M4] the Resume Parser demo user – starts with an empty profile; the parser fills it
+  const abdullah = await mk({ name: "Md. Abdullah", email: "abdullah@dexterity.test", phone: "01700000021", role: "LEARNER", headline: "Frontend Developer", ratingAvg: 4.7, ratingCount: 8 });
+  await give(abdullah.id, { teach: [["UI/UX Design", "INTERMEDIATE", 2], ["React.js", "ADVANCED", 2]], learn: [["Python Programming", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Sat", "Sun"], timeSlot: "Evenings · 8–10 PM" } }, ["Bangla", "English"], "Dhaka");
+
+  // Member 2's seeded people also take part in skill exchange
+  await give(existing.tanvir.id, { teach: [["UI/UX Design", "EXPERT", 6], ["Figma", "EXPERT", 5], ["User Research", "ADVANCED", 4]], learn: [["Python Programming", "BEGINNER"], ["SQL", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Mon", "Wed", "Thu"], timeSlot: "Evenings · 7–9 PM" } }, ["Bangla", "English"], "Dhaka");
+  await give(existing.nusrat.id, { teach: [["Machine Learning", "EXPERT", 5], ["Data Visualization", "ADVANCED", 4]], learn: [["Public Speaking", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Tue", "Thu"], timeSlot: "Evenings · 8–10 PM" } }, ["Bangla", "English"], "Dhaka");
+  await give(existing.jubair.id, { teach: [["React.js", "EXPERT", 8], ["Node.js", "EXPERT", 7]], learn: [["Guitar", "BEGINNER"]],
+    pref: { format: "BOTH", days: ["Fri", "Sat"], timeSlot: "Mornings · 9–11 AM" } }, ["Bangla", "English"], "Banani, Dhaka");
+  await give(existing.learner.id, { teach: [["Public Speaking", "ADVANCED", 3]], learn: [["Python Programming", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Wed", "Sat"], timeSlot: "Evenings · 7–9 PM" } }, ["Bangla", "English"], "Uttara, Dhaka");
+
+  // extra skill-exchange partners
+  const partners: [string, string, string, string, number, number, boolean, string[], ExchangeSeed][] = [
+    ["Tanvir Hasan", "tanvir.hasan", "Music Teacher", "Dhanmondi, Dhaka", 4.8, 21, true, ["Bangla", "English"],
+      { teach: [["Guitar", "EXPERT", 5]], learn: [["Data Structures & Algorithms", "BEGINNER"]], pref: { format: "BOTH", days: ["Sat", "Sun"], timeSlot: "Evenings · 6–8 PM" } }],
+    ["Sadia Islam", "sadia", "Debate Coach", "Gulshan, Dhaka", 4.7, 18, true, ["Bangla", "English"],
+      { teach: [["Public Speaking", "EXPERT", 4]], learn: [["Excel & Data Analysis", "BEGINNER"]], pref: { format: "ONLINE", days: ["Wed", "Fri"], timeSlot: "Evenings · 7–9 PM" } }],
+    ["Rafiul Karim", "rafiul", "Frontend Developer", "Online", 4.6, 14, false, ["English"],
+      { teach: [["UI/UX Design", "ADVANCED", 3]], learn: [["Data Structures & Algorithms", "INTERMEDIATE"]], pref: { format: "ONLINE", days: ["Mon"], timeSlot: "Evenings · 7–9 PM" } }],
+    ["Farzana Kabir", "farzana", "UX Researcher", "Banani, Dhaka", 4.8, 11, true, ["English"],
+      { teach: [["UI/UX Design", "ADVANCED", 4], ["User Research", "EXPERT", 5]], learn: [["Excel & Data Analysis", "BEGINNER"]], pref: { format: "ONLINE", sessionType: "SMALL_GROUP", days: ["Wed", "Sat"], timeSlot: "Mornings · 9–11 AM" } }],
+    ["Tasnim Rahman", "tasnim", "Toastmasters Area Director", "Banani, Dhaka", 4.9, 27, true, ["Bangla", "English"],
+      { teach: [["Public Speaking", "EXPERT", 6]], learn: [["Data Structures & Algorithms", "BEGINNER"]], pref: { format: "ONLINE", days: ["Mon", "Wed"], timeSlot: "Evenings · 8–10 PM" } }],
+    ["Lamia Akter", "lamia", "UI Designer at Shohoz", "Mirpur, Dhaka", 4.6, 12, true, ["Bangla"],
+      { teach: [["UI/UX Design", "ADVANCED", 3], ["Figma", "ADVANCED", 3]], learn: [["Data Structures & Algorithms", "BEGINNER"]], pref: { format: "BOTH", days: ["Mon", "Sat"], timeSlot: "Afternoons · 3–5 PM" } }],
+    ["Mahir Hossain", "mahir", "Session Guitarist", "Uttara, Dhaka", 4.5, 9, false, ["Bangla"],
+      { teach: [["Guitar", "ADVANCED", 7]], learn: [["Python Programming", "BEGINNER"]], pref: { format: "OFFLINE", days: ["Fri", "Sat"], timeSlot: "Evenings · 6–8 PM", location: "Uttara, Dhaka" } }],
+    ["Arif Chowdhury", "arif", "Graphic Designer", "Chattogram", 4.3, 6, false, ["Bangla", "English"],
+      { teach: [["UI/UX Design", "INTERMEDIATE", 2]], learn: [["Excel & Data Analysis", "BEGINNER"]], pref: { format: "ONLINE", days: ["Sun", "Tue"], timeSlot: "Evenings · 9–11 PM" } }],
+    ["Shafin Ahmed", "shafin", "Student debater", "Mohammadpur, Dhaka", 4.2, 3, false, ["Bangla"],
+      { teach: [["Public Speaking", "INTERMEDIATE", 2]], learn: [["Python Programming", "BEGINNER"]], pref: { format: "OFFLINE", days: ["Sat"], timeSlot: "Mornings · 10–12 AM", location: "Mohammadpur, Dhaka" } }],
+  ];
+  const id: Record<string, string> = {};
+  for (const [name, handle, headline, location, ratingAvg, ratingCount, isVerified, languages, x] of partners) {
+    const u = await mk({ name, email: `${handle}@dexterity.test`, role: "LEARNER", headline, ratingAvg, ratingCount, isVerified });
+    await give(u.id, x, languages, location);
+    id[handle] = u.id;
+  }
+
+  // read-only reviews for partner profiles (full review system = Module 2 / Feature 3)
+  await prisma.partnerReview.createMany({ data: [
+    { userId: existing.tanvir.id, reviewerName: "Mahir H.", rating: 5, comment: "Super patient and structured. My Figma skills improved a lot in 4 sessions.", context: "Figma ⇄ JavaScript" },
+    { userId: existing.tanvir.id, reviewerName: "Farzana K.", rating: 5, comment: "Great at explaining UX thinking with real examples from his work.", context: "UI/UX ⇄ Statistics" },
+    { userId: id["tanvir.hasan"], reviewerName: "Lamia A.", rating: 5, comment: "Made chords click in the first week. Highly recommend!", context: "Guitar ⇄ Figma" },
+    { userId: id.sadia, reviewerName: "Tasnim R.", rating: 4, comment: "Practical drills that actually helped me before my presentation.", context: "Public Speaking ⇄ SQL" },
+  ] });
+
+  // [M1] requests for Rawnak: two pending, one declined (archived) and one active exchange
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000);
+  await prisma.exchangeRequest.create({ data: { senderId: id["tanvir.hasan"], receiverId: rawnak.id, senderTeaches: "Guitar", senderLearns: "Data Structures & Algorithms", format: "ONLINE", schedule: "Weekly · Sat, 6:00 PM", sessions: 6, createdAt: ago(2),
+    message: "Hey Amed! I'm preparing for coding interviews and would love DSA help. I've taught guitar for 5 years — happy to start from basic chords!" } });
+  await prisma.exchangeRequest.create({ data: { senderId: id.sadia, receiverId: rawnak.id, senderTeaches: "Public Speaking", senderLearns: "Excel & Data Analysis", format: "ONLINE", schedule: "Weekly · Wed, 7:30 PM", sessions: 4, createdAt: ago(26),
+    message: "I coach debate and need Excel for my research data. Let's swap — I can help you present with confidence." } });
+  await prisma.exchangeRequest.create({ data: { senderId: id.shafin, receiverId: rawnak.id, senderTeaches: "Public Speaking", senderLearns: "Python Programming", format: "OFFLINE", schedule: "Weekly · Sat, 10:00 AM", sessions: 4, createdAt: ago(120), status: "DECLINED", respondedAt: ago(100) } });
+  const active = await prisma.exchangeRequest.create({ data: { senderId: id.rafiul, receiverId: rawnak.id, senderTeaches: "UI/UX Design", senderLearns: "Data Structures & Algorithms", format: "ONLINE", schedule: "Weekly · Mon, 7:00 PM", sessions: 6, createdAt: ago(400), status: "ACCEPTED", respondedAt: ago(390) } });
+  await prisma.exchange.create({ data: { requestId: active.id, totalSessions: 6, completedSessions: 3, firstSessionAt: ago(380) } });
 }
 
 main().then(() => prisma.$disconnect()).catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });

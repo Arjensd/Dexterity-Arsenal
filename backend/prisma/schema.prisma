@@ -1,6 +1,8 @@
 // Dexterity Arsenal - Prisma schema
-// Member 2 scope: Module 1 / Feature 2 (Session Scheduling & Calendar Integration)
-//                 Module 2 / Feature 2 (Live Course Subscription Model)
+// [M2] Member 2 (Md. Jubair Hossain): Module 1 / Feature 2 (Session Scheduling & Calendar Integration)
+//                                     Module 2 / Feature 2 (Live Course Subscription Model)
+// [M1] Member 1 (Amed Rawnak Ishrak Bhuban): Module 1 / Feature 1 (Skill Exchange & Partner Matching)
+// [M4] Member 4 (Md. Abdullah): Module 1 / Feature 4 (AI-Powered Skill Assessment & Resume Parsing)
 
 generator client {
   provider = "prisma-client"
@@ -83,6 +85,25 @@ model User {
   subscriptions Subscription[]
   questions     CourseQuestion[]
   notifications Notification[]
+
+  // [M1] Skill Exchange & Partner Matching
+  location         String?
+  languages        String[]
+  exchangeSkills   ExchangeSkill[]
+  exchangePref     ExchangePreference?
+  sentRequests     ExchangeRequest[] @relation("sentRequests")
+  receivedRequests ExchangeRequest[] @relation("receivedRequests")
+  partnerReviews   PartnerReview[]
+
+  // [M4] Resume Parsing - `bio` and `skills` above are filled from the parsed resume
+  experience           Json?
+  certifications       Json?
+  education            Json?
+  profileStrength      Int                   @default(20)
+  autoFilledFromResume Boolean               @default(false)
+  verificationStatus   VerificationStatus    @default(NOT_SUBMITTED)
+  resumes              Resume[]
+  verificationRequests VerificationRequest[]
 }
 
 model Notification {
@@ -243,4 +264,159 @@ model CourseQuestion {
   learner User       @relation(fields: [learnerId], references: [id], onDelete: Cascade)
 
   @@index([courseId, isPriority])
+}
+
+// ─────────── [M1] Module 1 / Feature 1: Skill Exchange & Partner Matching ───────────
+
+enum SkillType {
+  TEACH
+  LEARN
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ExchangeRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+enum ExchangeStatus {
+  ACTIVE
+  COMPLETED
+}
+
+model ExchangeSkill {
+  id        String     @id @default(uuid())
+  userId    String
+  name      String
+  type      SkillType
+  level     SkillLevel
+  years     Int?
+  note      String?
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name, type])
+}
+
+model ExchangePreference {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  format      String   @default("ONLINE") // ONLINE | OFFLINE | BOTH
+  sessionType String   @default("ONE_ON_ONE") // ONE_ON_ONE | SMALL_GROUP
+  days        String[]
+  timeSlot    String?
+  location    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ExchangeRequest {
+  id            String                @id @default(uuid())
+  senderId      String
+  receiverId    String
+  senderTeaches String
+  senderLearns  String
+  format        String
+  schedule      String
+  sessions      Int                   @default(6)
+  message       String?
+  status        ExchangeRequestStatus @default(PENDING)
+  createdAt     DateTime              @default(now())
+  respondedAt   DateTime?
+
+  sender   User      @relation("sentRequests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User      @relation("receivedRequests", fields: [receiverId], references: [id], onDelete: Cascade)
+  exchange Exchange?
+
+  @@index([receiverId, status])
+  @@index([senderId, status])
+}
+
+model Exchange {
+  id                String         @id @default(uuid())
+  requestId         String         @unique
+  totalSessions     Int
+  completedSessions Int            @default(0)
+  firstSessionAt    DateTime?
+  status            ExchangeStatus @default(ACTIVE)
+  createdAt         DateTime       @default(now())
+
+  request ExchangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+// Read-only reviews shown on the partner profile.
+// The full rating & review system is Module 2 / Feature 3 (Member 3).
+model PartnerReview {
+  id           String   @id @default(uuid())
+  userId       String
+  reviewerName String
+  rating       Int
+  comment      String
+  context      String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────── [M4] Module 1 / Feature 4: AI Skill Assessment & Resume Parsing ───────────
+
+enum ResumeStatus {
+  UPLOADED
+  PARSING
+  PARSED
+  FAILED
+}
+
+enum VerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Resume {
+  id         String       @id @default(uuid())
+  userId     String
+  fileName   String
+  fileSize   Int
+  mimeType   String
+  filePath   String
+  autoFill   Boolean      @default(true)
+  status     ResumeStatus @default(UPLOADED)
+  parser     String?
+  confidence Float?
+  parsedData Json?
+  uploadedAt DateTime     @default(now())
+  parsedAt   DateTime?
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verificationRequests VerificationRequest[]
+
+  @@index([userId])
+}
+
+model VerificationRequest {
+  id           String             @id @default(uuid())
+  requestCode  String             @unique
+  userId       String
+  resumeId     String
+  portfolioUrl String?
+  status       VerificationStatus @default(PENDING)
+  adminNote    String?
+  submittedAt  DateTime           @default(now())
+  reviewedAt   DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
 }

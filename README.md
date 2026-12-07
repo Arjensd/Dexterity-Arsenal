@@ -1,15 +1,27 @@
-# Dexterity Arsenal - Member 2 (Md. Jubair Hossain)
+# CSE471_Project
 
-| Module | Feature | Status |
-|---|---|---|
-| Module 1 | **#2 Session Scheduling & Calendar Integration** | Backend + UI + Postman |
-| Module 2 | **#2 Live Course Subscription Model** | Backend + UI + Postman |
+## Dexterity Arsenal - CSE471 Group 04 (Section 10)
+
+One project, every member's features. Each file / block is tagged with its owner:
+`[M1]` Amed Rawnak Ishrak Bhuban (22299140) · `[M2]` Md. Jubair Hossain (21301573) · `[M4]` Md. Abdullah (22299119).
+Untagged files are Member 2's base website structure (auth, layout, UI kit).
+
+| Module | Feature | Member | Status |
+|---|---|---|---|
+| Module 1 | **#1 Skill Exchange & Partner Matching** | M1 - Rawnak | Backend + UI + Postman |
+| Module 1 | **#2 Session Scheduling & Calendar Integration** | M2 - Jubair | Backend + UI + Postman |
+| Module 1 | **#4 AI-Powered Skill Assessment & Resume Parsing** | M4 - Abdullah | Backend + UI + Postman |
+| Module 2 | **#2 Live Course Subscription Model** | M2 - Jubair | Backend + UI + Postman |
+
+**Quick start on macOS (Postgres.app):** open Postgres.app → Start, then in Terminal run `./setup-and-run.sh` once.
+After that use `./start.sh` (API on :4000, website on :3000) and `./reset-data.sh` before a demo.
+The manual steps below still work on any OS.
 
 ```
 dexterity-arsenal/
 ├── backend/    Node.js + Express + TypeScript + Prisma 7 + PostgreSQL
 │   ├── prisma/ schema.prisma, seed.ts
-│   ├── src/    routes/, services/ (Google Calendar, payments), middleware/, lib/
+│   ├── src/    routes/, services/ (Google Calendar, payments, [M1] matching, [M4] resume parser), middleware/, lib/
 │   └── postman/  Dexterity-Arsenal.postman_collection.json  +  POSTMAN-GUIDE.md
 └── frontend/   Next.js 15 (App Router) + TypeScript + Tailwind v4
 ```
@@ -55,8 +67,10 @@ npm run dev                   # http://localhost:3000
 | nusrat@dexterity.test / tanvir@dexterity.test | Instructors - verified |
 | pending@dexterity.test | Instructor - **not** verified (for the admin demo) |
 | admin@dexterity.test | Admin |
+| rawnak@dexterity.test | **[M1]** Skill Exchange demo (has teach/learn skills, 2 incoming requests, 1 active exchange) |
+| abdullah@dexterity.test | **[M4]** Resume Parser demo (empty profile - upload `backend/sample/Abdullah_Resume_2026.pdf`) |
 
-The login page has one-click buttons for Learner / Instructor / Admin.
+The login page has one-click buttons for Learner / Instructor / Admin / Rawnak / Abdullah.
 Re-run `npm run seed` at any time to reset all demo data.
 
 ---
@@ -82,6 +96,21 @@ Re-run `npm run seed` at any time to reset all demo data.
 | Subscribe, upgrade/downgrade, cancel | `checkout`, `PATCH /:id/plan`, `cancel` (keeps access to period end), `resume` |
 | Instructor tools | Schedule classes (auto Jitsi link), add resources, answer a priority-sorted Q&A queue, subscriber list + MRR |
 
+### [M1] Module 1 / Feature 1 - Skill Exchange & Partner Matching
+| Requirement | How it is implemented |
+|---|---|
+| List skills to teach and skills to learn | `ExchangeSkill` (TEACH / LEARN, level, years, note) + `ExchangePreference` (format, session type, days, time, location, languages) |
+| Matching engine finds compatible partners | `services/matching.ts`: only **mutual** partners; score = skill fit (50 + partner level) + schedule overlap (25) + rating (10) + format (5); filters + sort |
+| Send requests to connect | `ExchangeRequest` (send / accept / decline / cancel, one pending per pair, receiver-only accept) + in-app notifications |
+| Set up mutual peer-to-peer exchange sessions | Accepting creates an `Exchange` in a transaction with the first session date + session progress |
+
+### [M4] Module 1 / Feature 4 - AI-Powered Skill Assessment & Resume Parsing
+| Requirement | How it is implemented |
+|---|---|
+| Resume Parser API (Affinda) extracts skills, experience, certifications | `services/resumeParser.ts`: Affinda when `AFFINDA_API_KEY` is set, otherwise a built-in parser that reads the real PDF (unpdf) / DOCX (mammoth) text; per-skill confidence, low ones flagged for review |
+| Automatically populates the professional profile | `POST /instructor-profile/apply-resume` fills `headline`, `bio`, `skills`, experience, education, certifications + profile strength |
+| Simplifies the verification process | Certificate proofs, `VerificationRequest` (VR-xxxxx), shows up in Member 2's admin pending list; approving it verifies the instructor |
+
 ### Things I added so your two features can run on their own
 Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **instructor verification** by admin (only verified instructors are searchable), and **notifications**. Your teammates will replace/extend these with the full versions of the "common workflows"; the tables are intentionally small.
 
@@ -101,7 +130,7 @@ Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **
 
 ## 4. Connecting the features with Postman - full walkthrough
 See **`backend/postman/POSTMAN-GUIDE.md`** (step by step, with the expected result of every request).
-Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
+Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
 
 ---
 
@@ -128,6 +157,15 @@ Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json
 | GET `/subscriptions` · PATCH `/:id/plan` · POST `/:id/cancel` · POST `/:id/resume` | learner | Manage subscription |
 | GET `/admin/instructors/pending` · PATCH `/admin/instructors/:id/verify` | admin | Verify instructors |
 | GET `/notifications` · POST `/notifications/read-all` | any | The bell |
+| **[M1]** GET `/skill-exchange/me` · POST `/skill-exchange/skills` · PATCH/DELETE `/skill-exchange/skills/:id` · PUT `/skill-exchange/preferences` | any | My teach / learn lists + preferences |
+| **[M1]** GET `/skill-exchange/matches?skills=&minMatch=&formats=&minRating=&verifiedOnly=&matchesSchedule=&sort=` | any | Matching engine |
+| **[M1]** GET `/skill-exchange/partners/:id` | any | Partner profile + "why you match" |
+| **[M1]** POST/GET `/skill-exchange/requests` · PATCH `/skill-exchange/requests/:id` (`accept`/`decline`/`cancel`) | any | Exchange requests |
+| **[M1]** GET `/skill-exchange/exchanges` · PATCH `/skill-exchange/exchanges/:id/complete-session` | any | Active exchanges |
+| **[M4]** GET `/resumes/mode` · POST `/resumes/upload` · GET `/resumes` · DELETE `/resumes/:id` | any | Upload resume (PDF/DOCX, form-data `resume`) |
+| **[M4]** POST `/resumes/:id/parse` · GET `/resumes/:id/status` · GET/PUT `/resumes/:id/parsed` · GET `/resumes/:id/file` | owner | Parse + review extracted data |
+| **[M4]** GET `/instructor-profile` · POST `/instructor-profile/apply-resume` · POST `/instructor-profile/certifications/:i/proof` | owner | Auto-filled profile + proofs |
+| **[M4]** POST `/instructor-profile/verification` · GET `/instructor-profile/verification/:id` | owner / admin | Submit for verification |
 
 All responses: `{ "success": true, "data": ... }` or `{ "success": false, "error": { "message", "details?" } }`.
 
