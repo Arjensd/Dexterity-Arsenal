@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin, Video } from "lucide-react";
@@ -47,16 +47,16 @@ export default function SessionsPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><h3>{s.title}</h3>
-                  {started ? <Badge tone="primary">Live</Badge> : tab === "upcoming" ? <Badge tone="warning">Upcoming · {relative(s.startsAt)}</Badge> : <Badge tone="neutral">Completed</Badge>}
+                  {started ? <Badge tone="primary">Live</Badge> : tab === "upcoming" ? <Badge tone="warning">Upcoming Â· {relative(s.startsAt)}</Badge> : <Badge tone="neutral">Completed</Badge>}
                 </div>
-                <div className="mt-0.5 text-sm text-sub">{fmtDateLong(s.startsAt)} · {fmtRange(s.startsAt, s.endsAt)}</div>
+                <div className="mt-0.5 text-sm text-sub">{fmtDateLong(s.startsAt)} Â· {fmtRange(s.startsAt, s.endsAt)}</div>
                 <Link href={`/instructors/${b.instructor.id}`} className="mt-2 flex items-center gap-2 text-sm font-semibold hover:text-primary"><Avatar name={b.instructor.name} size={26} /> {b.instructor.name}</Link>
                 <div className="mt-2 text-sm">
                   {s.mode === "ONLINE" ? <a className="inline-flex items-center gap-1.5 font-semibold text-primary underline" href={s.meetLink ?? "#"} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> {s.meetLink}</a>
                     : <span className="inline-flex items-center gap-1.5 font-semibold text-ink-700"><MapPin className="h-4 w-4 text-[#db2777]" /> {s.address}</span>}
                 </div>
               </div>
-              {tab === "upcoming" && !started && <Button variant="danger" size="sm" loading={busy === b.id} onClick={() => cancel(b)}>Cancel</Button>}
+              <div className="flex flex-wrap items-center gap-2">{s.mode === "ONLINE" && <Link href={`/live-room/${b.id}`}><Button size="sm"><Video className="mr-1 h-4 w-4" /> Join Live Video</Button></Link>}{tab === "upcoming" && !started && <Button variant="danger" size="sm" loading={busy === b.id} onClick={() => cancel(b)}>Cancel</Button>}</div>
               {started && s.meetLink && <a href={s.meetLink} target="_blank" rel="noreferrer"><Button size="sm">Join</Button></a>}
             </Card>
           );
@@ -65,3 +65,4 @@ export default function SessionsPage() {
     </div>
   );
 }
+

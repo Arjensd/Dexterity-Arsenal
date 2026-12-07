@@ -1,6 +1,6 @@
-"use client";
-// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
-// MODULE 2 / FEATURE 1 – Course Preview: free preview video, learning outcomes, outline, instructor, purchase card (Figma 2.2)
+﻿"use client";
+// [M1] Member 1 â€“ Amed Rawnak Ishrak Bhuban (22299140)
+// MODULE 2 / FEATURE 1 â€“ Course Preview: free preview video, learning outcomes, outline, instructor, purchase card (Figma 2.2)
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { bdt, duration, hours, mediaUrl, price, type CourseDetail, type LessonType } from "@/lib/courseMarketplace";
 import { CourseTabs, CoursesHeader, Stars, Thumb } from "@/components/course-marketplace/bits";
 import { Modal } from "@/components/Modal";
+import { ReviewSection } from "@/components/ReviewSection";
 import { Avatar, Button, Card, cx, inputCls, Label, Skeleton, useToast } from "@/components/ui";
 
 const LessonIcon = ({ type, className }: { type: LessonType; className?: string }) =>
@@ -59,7 +60,7 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
         <CourseTabs active={0} />
       </div>
       {c.status !== "PUBLISHED" && (
-        <div className="mb-4 rounded-2xl bg-warning/15 px-5 py-3 text-sm font-semibold text-[#b45309]">Preview only — this course is {c.status.replace("_", " ").toLowerCase()} and not visible to learners yet.</div>
+        <div className="mb-4 rounded-2xl bg-warning/15 px-5 py-3 text-sm font-semibold text-[#b45309]">Preview only â€” this course is {c.status.replace("_", " ").toLowerCase()} and not visible to learners yet.</div>
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -68,14 +69,14 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
           {preview && playing ? (
             <div className="bg-black">
               <video ref={videoRef} key={preview.id} src={mediaUrl(`/courses/lessons/${preview.id}/video`)} controls className="aspect-video w-full" />
-              <div className="flex items-center justify-between bg-ink-900 px-5 py-2.5 text-sm text-white"><span className="font-semibold">Free preview · {preview.title}</span><button onClick={() => setPlaying(null)} className="text-white/70 hover:text-white">Close</button></div>
+              <div className="flex items-center justify-between bg-ink-900 px-5 py-2.5 text-sm text-white"><span className="font-semibold">Free preview Â· {preview.title}</span><button onClick={() => setPlaying(null)} className="text-white/70 hover:text-white">Close</button></div>
             </div>
           ) : (
             <Thumb course={c} showTitle={false} className="aspect-[2.4/1]">
               {c.previewLesson ? (
                 <button onClick={() => play(c.previewLesson!)} className="absolute inset-0 grid place-items-center" aria-label="Play free preview">
                   <span className="grid h-16 w-16 place-items-center rounded-full bg-white text-primary shadow-pop transition hover:scale-105"><Play className="ml-1 h-7 w-7 fill-current" /></span>
-                  <span className="absolute bottom-4 rounded-full bg-black/50 px-3 py-1 text-xs font-bold">Free preview · {duration(c.previewLesson.durationMin)}</span>
+                  <span className="absolute bottom-4 rounded-full bg-black/50 px-3 py-1 text-xs font-bold">Free preview Â· {duration(c.previewLesson.durationMin)}</span>
                 </button>
               ) : <div className="absolute inset-0 grid place-items-center text-sm font-bold text-white/80">No preview video</div>}
             </Thumb>
@@ -91,7 +92,7 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
               <h1 className="mt-3 text-[28px]">{c.title}</h1>
               {c.subtitle && <p className="mt-1.5 text-sub">{c.subtitle}</p>}
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-                <span className="flex items-center gap-2"><Avatar name={c.instructor.name} size={28} /><b className="text-ink-900">{c.instructor.name}</b>{c.instructor.headline && <span className="text-sub">· {c.instructor.headline}</span>}</span>
+                <span className="flex items-center gap-2"><Avatar name={c.instructor.name} size={28} /><b className="text-ink-900">{c.instructor.name}</b>{c.instructor.headline && <span className="text-sub">Â· {c.instructor.headline}</span>}</span>
                 <Stars avg={c.ratingAvg} count={c.learners} className="text-sm" />
                 <span className="text-sub">Updated {new Date(c.updatedAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}</span>
                 <span className="flex items-center gap-1 text-sub"><Globe className="h-3.5 w-3.5" /> {c.language}</span>
@@ -110,7 +111,7 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
             <section>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="text-lg font-bold">Course outline</h3>
-                <span className="text-xs text-sub">{c.summary.sections} sections · {c.summary.lessons} lessons · {duration(c.summary.totalMinutes)} total</span>
+                <span className="text-xs text-sub">{c.summary.sections} sections Â· {c.summary.lessons} lessons Â· {duration(c.summary.totalMinutes)} total</span>
               </div>
               <div className="mt-3 space-y-2.5">
                 {c.sections.map((s) => {
@@ -120,7 +121,7 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
                       <button onClick={() => setOpen((o) => ({ ...o, [s.id]: !isOpen }))} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
                         <ChevronDown className={cx("h-4 w-4 shrink-0 text-sub transition", isOpen && "rotate-180")} />
                         <span className="flex-1 font-bold text-ink-900">Section {s.order}: {s.title}</span>
-                        <span className="text-xs text-sub">{s.lessons.length} lessons · {duration(s.totalMinutes)}</span>
+                        <span className="text-xs text-sub">{s.lessons.length} lessons Â· {duration(s.totalMinutes)}</span>
                       </button>
                       {isOpen && (
                         <ul className="space-y-0.5 px-4 pb-3">
@@ -159,12 +160,12 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
 
             <div className="mt-5 space-y-3">
               {c.isOwner ? (
-                <Link href={`/course-marketplace/teach/${c.id}`} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-bold text-white"><Pencil className="h-4 w-4" /> This is your course — open editor</Link>
+                <Link href={`/course-marketplace/teach/${c.id}`} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-bold text-white"><Pencil className="h-4 w-4" /> This is your course â€” open editor</Link>
               ) : c.owned ? (
-                <Link href={`/course-marketplace/learning/${c.id}`} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-success font-bold text-white"><PlayCircle className="h-5 w-5" /> You own this course — continue</Link>
+                <Link href={`/course-marketplace/learning/${c.id}`} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-success font-bold text-white"><PlayCircle className="h-5 w-5" /> You own this course â€” continue</Link>
               ) : (
                 <Button size="lg" className="w-full" onClick={buy} disabled={c.status !== "PUBLISHED"}>
-                  <ShoppingCart className="h-5 w-5" /> {c.priceBdt === 0 ? "Enroll for free" : "Buy now — full access"}
+                  <ShoppingCart className="h-5 w-5" /> {c.priceBdt === 0 ? "Enroll for free" : "Buy now â€” full access"}
                 </Button>
               )}
               {!c.isOwner && !c.owned && (
@@ -173,7 +174,7 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
                 </Button>
               )}
             </div>
-            <p className="mt-3 text-center text-xs text-mute">Secure checkout · 7-day refund guarantee</p>
+            <p className="mt-3 text-center text-xs text-mute">Secure checkout Â· 7-day refund guarantee</p>
 
             <h4 className="mt-6 text-sm font-bold text-ink-900">This course includes</h4>
             <ul className="mt-3 space-y-3 text-sm text-ink-700">
@@ -192,14 +193,15 @@ export default function CoursePreview({ params }: { params: Promise<{ id: string
               <Avatar name={c.instructor.name} size={52} />
               <div>
                 <div className="font-bold text-ink-900">{c.instructor.name}</div>
-                <div className="text-xs text-sub">{c.instructor.headline ?? "Instructor"} · {c.instructor.years} yr{c.instructor.years > 1 ? "s" : ""} on Dexterity</div>
+                <div className="text-xs text-sub">{c.instructor.headline ?? "Instructor"} Â· {c.instructor.years} yr{c.instructor.years > 1 ? "s" : ""} on Dexterity</div>
               </div>
             </div>
             {c.instructor.isVerified && <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-success/15 px-3 py-1 text-xs font-bold text-[#15803d]"><ShieldCheck className="h-3.5 w-3.5" /> Verified instructor</span>}
-            <p className="mt-3 text-xs text-sub">{c.instructor.courses} course{c.instructor.courses === 1 ? "" : "s"} · {c.instructor.learners.toLocaleString()} learners{c.instructor.avgRating ? ` · ${c.instructor.avgRating} avg rating` : ""}</p>
+            <p className="mt-3 text-xs text-sub">{c.instructor.courses} course{c.instructor.courses === 1 ? "" : "s"} Â· {c.instructor.learners.toLocaleString()} learners{c.instructor.avgRating ? ` Â· ${c.instructor.avgRating} avg rating` : ""}</p>
           </Card>
         </div>
       </div>
+      <ReviewSection courseId={id} onSubmitted={load} />
 
       <PurchaseModal course={c} open={buying} onClose={() => setBuying(false)} onDone={() => router.push(`/course-marketplace/learning/${c.id}?purchased=1`)} />
     </div>
@@ -242,15 +244,16 @@ function PurchaseModal({ course, open, onClose, onDone }: { course: CourseDetail
               <div><Label>Expiry</Label><input defaultValue="12/29" className={inputCls} aria-label="Expiry" /></div>
               <div><Label>CVC</Label><input defaultValue="123" className={inputCls} aria-label="CVC" /></div>
             </div>
-            <p className="text-xs text-mute">Test mode: 4242 4242 4242 4242 succeeds · 4000 0000 0000 0002 is declined.</p>
+            <p className="text-xs text-mute">Test mode: 4242 4242 4242 4242 succeeds Â· 4000 0000 0000 0002 is declined.</p>
           </div>
         )}
         {err && <p className="mt-4 rounded-xl bg-danger/10 px-4 py-2.5 text-sm font-semibold text-[#b91c1c]">{err}</p>}
         <Button size="lg" className="mt-6 w-full" loading={busy} onClick={pay}>
           {free ? "Enroll now" : `Pay ${bdt(course.priceBdt)}`}
         </Button>
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-mute"><ShieldCheck className="h-3.5 w-3.5" /> Secure checkout · 7-day refund guarantee</p>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-mute"><ShieldCheck className="h-3.5 w-3.5" /> Secure checkout Â· 7-day refund guarantee</p>
       </div>
     </Modal>
   );
 }
+

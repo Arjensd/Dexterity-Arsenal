@@ -1,4 +1,4 @@
-// Dexterity Arsenal - Prisma schema
+﻿// Dexterity Arsenal - Prisma schema
 // [M2] Member 2 (Md. Jubair Hossain): Module 1 / Feature 2 (Session Scheduling & Calendar Integration)
 //                                     Module 2 / Feature 2 (Live Course Subscription Model)
 // [M1] Member 1 (Amed Rawnak Ishrak Bhuban): Module 1 / Feature 1 (Skill Exchange & Partner Matching)
@@ -14,7 +14,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// ───────────────────────── Enums ─────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Enums â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 enum Role {
   LEARNER
@@ -59,7 +59,7 @@ enum CourseStatus {
   PUBLISHED
 }
 
-// ───────────────────────── Users ─────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Users â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // (Auth / profile belongs to the "Common Workflows"; kept minimal here so
 //  that my two features can run on their own. Teammates extend this model.)
 
@@ -79,6 +79,8 @@ model User {
   ratingAvg    Float    @default(0)
   ratingCount  Int      @default(0)
   createdAt    DateTime @default(now())
+  reviewsGiven    Review[] @relation("reviewsGiven")
+  reviewsReceived Review[] @relation("reviewsReceived")
 
   slots         AvailabilitySlot[]
   bookings      SessionBooking[]
@@ -106,11 +108,11 @@ model User {
   resumes              Resume[]
   verificationRequests VerificationRequest[]
 
-  // [M4] Module 2 – AI Learning Assistant
+  // [M4] Module 2 â€“ AI Learning Assistant
   tutorConversations TutorConversation[]
   courseOutlines     CourseOutline[]
 
-  // [M1] Module 2 – Course Creation & Marketplace
+  // [M1] Module 2 â€“ Course Creation & Marketplace
   videoCourses      VideoCourse[]
   courseEnrollments CourseEnrollment[]
   lessonNotes       LessonNote[]
@@ -131,7 +133,7 @@ model Notification {
   @@index([userId, read])
 }
 
-// ─────────────── Module 1 / Feature 2: Sessions ───────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Module 1 / Feature 2: Sessions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model AvailabilitySlot {
   id            String        @id @default(uuid())
@@ -172,7 +174,7 @@ model SessionBooking {
   @@index([learnerId, status])
 }
 
-// ─────────── Module 2 / Feature 2: Live Course Subscriptions ───────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Module 2 / Feature 2: Live Course Subscriptions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model LiveCourse {
   id           String       @id @default(uuid())
@@ -193,7 +195,7 @@ model LiveCourse {
   resources     CourseResource[]
   questions     CourseQuestion[]
 
-  // [M4] Module 2 – AI tutor chats about this course / the AI outline this course was created from
+  // [M4] Module 2 â€“ AI tutor chats about this course / the AI outline this course was created from
   tutorConversations TutorConversation[]
   outlines           CourseOutline[]
 
@@ -282,7 +284,7 @@ model CourseQuestion {
   @@index([courseId, isPriority])
 }
 
-// ─────────── [M1] Module 1 / Feature 1: Skill Exchange & Partner Matching ───────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ [M1] Module 1 / Feature 1: Skill Exchange & Partner Matching â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 enum SkillType {
   TEACH
@@ -383,7 +385,7 @@ model PartnerReview {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// ─────────── [M4] Module 1 / Feature 4: AI Skill Assessment & Resume Parsing ───────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ [M4] Module 1 / Feature 4: AI Skill Assessment & Resume Parsing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 enum ResumeStatus {
   UPLOADED
@@ -437,7 +439,7 @@ model VerificationRequest {
   @@index([userId, status])
 }
 
-// ─────────── [M4] Module 2 / Feature 4: AI-Powered Learning Assistant ───────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ [M4] Module 2 / Feature 4: AI-Powered Learning Assistant â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 enum OutlineStatus {
   DRAFT
@@ -503,12 +505,12 @@ model CourseOutline {
 }
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
-// MODULE 2 / FEATURE 1 – Course Creation & Marketplace
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// [M1] Member 1 â€“ Amed Rawnak Ishrak Bhuban (22299140)
+// MODULE 2 / FEATURE 1 â€“ Course Creation & Marketplace
 // Self-paced video / text courses (different from Member 2's subscription-based LiveCourse):
 // instructors build sections + lessons and submit for admin review; learners buy once and track progress.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 enum VideoCourseStatus {
   DRAFT
   PENDING_REVIEW
@@ -559,6 +561,7 @@ model VideoCourse {
   enrollments CourseEnrollment[]
   questions   VideoCourseQuestion[]
   wishlists   CourseWishlist[]
+  reviews     Review[]
 
   @@index([status, category])
 }
@@ -661,3 +664,19 @@ model CourseWishlist {
 
   @@id([userId, courseId])
 }
+
+model Review {
+  id String @id @default(uuid())
+  reviewerId String
+  instructorId String?
+  courseId String?
+  rating Int
+  comment String
+  createdAt DateTime @default(now())
+  reviewer User @relation("reviewsGiven", fields: [reviewerId], references: [id], onDelete: Cascade)
+  instructor User? @relation("reviewsReceived", fields: [instructorId], references: [id], onDelete: Cascade)
+  course VideoCourse? @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  @@index([instructorId])
+  @@index([courseId])
+}
+
