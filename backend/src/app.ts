@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -16,11 +16,12 @@ import skillExchangeRoutes from "./routes/skillExchange"; // [M1] Member 1
 import resumeRoutes from "./routes/resumes"; // [M4] Member 4
 import instructorProfileRoutes from "./routes/instructorProfile"; // [M4] Member 4
 import { parserMode } from "./services/resumeParser"; // [M4] Member 4
-import aiTutorRoutes from "./routes/aiTutor"; // [M4] Member 4 – Module 2
-import courseOutlineRoutes from "./routes/courseOutlines"; // [M4] Member 4 – Module 2
+import aiTutorRoutes from "./routes/aiTutor"; // [M4] Member 4 â€“ Module 2
+import courseOutlineRoutes from "./routes/courseOutlines"; // [M4] Member 4 â€“ Module 2
 import videoCourseRoutes from "./routes/courses"; // [M1] Module 2
 import learningRoutes from "./routes/learning"; // [M1] Module 2
-import { aiMode } from "./services/ai"; // [M4] Member 4 – Module 2
+import reviewRoutes from "./routes/reviews";
+import { aiMode } from "./services/ai"; // [M4] Member 4 â€“ Module 2
 
 export const app = express();
 
@@ -57,6 +58,8 @@ app.use("/api/ai-tutor", aiTutorRoutes); // [M4] Module 2: AI tutor (learner)
 app.use("/api/course-outlines", courseOutlineRoutes); // [M4] Module 2: AI course outline generator (instructor)
 app.use("/api/courses", videoCourseRoutes); // [M1] Module 2: Course Creation & Marketplace
 app.use("/api/enrollments", learningRoutes); // [M1] Module 2: My Learning & progress tracking
+app.use("/api/reviews", reviewRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
+

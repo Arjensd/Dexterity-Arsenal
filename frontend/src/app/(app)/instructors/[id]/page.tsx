@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, CheckCheck, MapPin, Users, Video } from "lucide-react";
@@ -8,6 +8,7 @@ import { dateKey, fmtDateLong, fmtRange, timeZone } from "@/lib/format";
 import type { InstructorDetail, Slot } from "@/lib/types";
 import { Avatar, Badge, Button, Card, cx, EmptyState, Rating, Skeleton, SkillBadge, useToast } from "@/components/ui";
 import { Calendar } from "@/components/Calendar";
+import { ReviewSection } from "@/components/ReviewSection";
 
 type ModeFilter = "ALL" | "ONLINE" | "OFFLINE";
 
@@ -81,7 +82,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
   return (
     <div className="min-w-0">
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_260px]">
-        {/* ── profile header ── */}
+        {/* â”€â”€ profile header â”€â”€ */}
         <div className="min-w-0">
         {instructor ? (
           <div className="flex flex-wrap items-center gap-6">
@@ -97,13 +98,13 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
         {instructor?.bio && <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-sub">{instructor.bio}</p>}
         </div>
 
-        {/* ── skills (right of header, with divider - as in the design) ── */}
+        {/* â”€â”€ skills (right of header, with divider - as in the design) â”€â”€ */}
         <aside className="lg:border-l lg:border-ink-100 lg:pl-8">
           <div className="space-y-3.5">{instructor?.skills.map((s) => <SkillBadge key={s} name={s} />)}</div>
         </aside>
       </div>
 
-        {/* ── booking widget ── */}
+        {/* â”€â”€ booking widget â”€â”€ */}
         <div className="mt-8">
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[340px_1fr]">
           <div>
@@ -157,7 +158,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
                       <div className="pop-in mt-5 rounded-3xl bg-primary-soft/70 p-4 text-sm">
                         <div className="font-bold text-ink-900">{picked.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-sub">
-                          {picked.format === "GROUP" ? <Badge tone="info"><Users className="mr-0.5 h-3 w-3" /> Group · {picked.spotsLeft} of {picked.capacity} spots left</Badge> : <Badge tone="success">1-on-1</Badge>}
+                          {picked.format === "GROUP" ? <Badge tone="info"><Users className="mr-0.5 h-3 w-3" /> Group Â· {picked.spotsLeft} of {picked.capacity} spots left</Badge> : <Badge tone="success">1-on-1</Badge>}
                           {picked.mode === "OFFLINE" && picked.address && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{picked.address}</span>}
                           {picked.mode === "ONLINE" && <span>Meet link is shared after booking</span>}
                         </div>
@@ -184,7 +185,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
                         <div className="font-bold text-[#15803d]">You&apos;re booked for {fmtDateLong(confirmed.startsAt)}, {fmtRange(confirmed.startsAt, confirmed.endsAt)}.</div>
                         {confirmed.meetLink && <a href={confirmed.meetLink} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-primary underline">{confirmed.meetLink}</a>}
                         {confirmed.address && <div className="mt-1 text-ink-700">Location: {confirmed.address}</div>}
-                        <div className="mt-2"><Link href="/sessions" className="font-bold text-primary">View my sessions →</Link></div>
+                        <div className="mt-2"><Link href="/sessions" className="font-bold text-primary">View my sessions â†’</Link></div>
                       </div>
                     )}
                   </div>
@@ -205,6 +206,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
           ))}
         </div>
       )}
+      <ReviewSection instructorId={id} onSubmitted={() => api<InstructorDetail>(`/instructors/${id}`).then(setInstructor)} />
     </div>
   );
 }
@@ -226,3 +228,4 @@ const MeetIcon = () => (
     <path d="M2 6h6l-6 6z" fill="#ea4335" opacity=".9" /><path d="M2 18h6l-6-6z" fill="#2684fc" opacity=".9" />
   </svg>
 );
+
