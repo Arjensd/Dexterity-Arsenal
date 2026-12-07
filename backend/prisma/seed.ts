@@ -4,6 +4,7 @@
  */
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma";
+import { countLessons, generateOutline } from "../src/services/ai"; // [M4] Module 2
 
 const PASSWORD = "Password123!";
 const DAY = 86_400_000;
@@ -17,6 +18,7 @@ function dhaka(dayOffset: number, hh: number, mm = 0) {
 async function main() {
   await prisma.$transaction([
     // [M1] + [M4] tables first (they reference users)
+    prisma.tutorMessage.deleteMany(), prisma.tutorConversation.deleteMany(), prisma.courseOutline.deleteMany(), // [M4] Module 2
     prisma.verificationRequest.deleteMany(), prisma.resume.deleteMany(), prisma.partnerReview.deleteMany(),
     prisma.exchange.deleteMany(), prisma.exchangeRequest.deleteMany(), prisma.exchangePreference.deleteMany(), prisma.exchangeSkill.deleteMany(),
     prisma.courseQuestion.deleteMany(), prisma.courseResource.deleteMany(), prisma.liveClass.deleteMany(),
@@ -150,6 +152,7 @@ async function main() {
   });
 
   await seedSkillExchangeAndResumes(mk, { jubair, nusrat, tanvir, learner });
+  await seedAiAssistant(fullstack.id, jubair.id); // [M4] Module 2
 
   console.log("Seeded. Accounts (password: " + PASSWORD + "):");
   console.log("  admin@dexterity.test | learner@dexterity.test | learner2@dexterity.test");
@@ -249,6 +252,52 @@ async function seedSkillExchangeAndResumes(
   await prisma.exchangeRequest.create({ data: { senderId: id.shafin, receiverId: rawnak.id, senderTeaches: "Public Speaking", senderLearns: "Python Programming", format: "OFFLINE", schedule: "Weekly · Sat, 10:00 AM", sessions: 4, createdAt: ago(120), status: "DECLINED", respondedAt: ago(100) } });
   const active = await prisma.exchangeRequest.create({ data: { senderId: id.rafiul, receiverId: rawnak.id, senderTeaches: "UI/UX Design", senderLearns: "Data Structures & Algorithms", format: "ONLINE", schedule: "Weekly · Mon, 7:00 PM", sessions: 6, createdAt: ago(400), status: "ACCEPTED", respondedAt: ago(390) } });
   await prisma.exchange.create({ data: { requestId: active.id, totalSessions: 6, completedSessions: 3, firstSessionAt: ago(380) } });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M4] Member 4 – Module 2 / Feature 4: AI Learning Assistant demo data
+// ─────────────────────────────────────────────────────────────────────────────
+async function seedAiAssistant(fullstackId: string, jubairId: string) {
+  const abdullah = await prisma.user.findUniqueOrThrow({ where: { email: "abdullah@dexterity.test" } });
+  // Abdullah is a Pro subscriber of the Full-Stack course → the tutor has real course context + progress
+  const pro = await prisma.subscriptionPlan.findFirstOrThrow({ where: { courseId: fullstackId, tier: "PRO" } });
+  const start = new Date(Date.now() - 20 * DAY);
+  await prisma.subscription.create({ data: { learnerId: abdullah.id, courseId: fullstackId, planId: pro.id, status: "ACTIVE", currentPeriodStart: start, currentPeriodEnd: new Date(start.getTime() + 30 * DAY) } });
+  // two earlier classes so progress isn't 0%
+  for (const [i, title] of ["Course Kickoff & Setup", "Git & GitHub Workflow"].entries()) {
+    await prisma.liveClass.create({ data: { courseId: fullstackId, title, startsAt: new Date(Date.now() - (14 - i * 7) * DAY), durationMin: 90, meetingLink: `https://meet.jit.si/DexterityArsenal-fullstack-past${i + 1}` } });
+  }
+  const chat = async (title: string, ageH: number, lesson: string, topic: string, turns: [string, string][]) => {
+    const at = (k: number) => new Date(Date.now() - ageH * 3_600_000 + k * 60_000);
+    await prisma.tutorConversation.create({ data: {
+      userId: abdullah.id, courseId: fullstackId, courseTitle: "Full-Stack Development Course", lesson, title, lastTopic: topic,
+      createdAt: at(0), updatedAt: at(turns.length * 2),
+      messages: { create: [
+        { role: "assistant", model: "greeting", content: `Hi Abdullah! I'm Dexter, your AI tutor for **Full-Stack Development Course**. Ask me anything about ${lesson} — or pick one of the suggestions below.`, createdAt: at(0) },
+        ...turns.flatMap(([q, a], k) => [{ role: "user", content: q, createdAt: at(2 * k + 1) }, { role: "assistant", model: "dexter-offline", content: a, createdAt: at(2 * k + 2) }]),
+      ] },
+    } });
+  };
+  await chat("useEffect cleanup explained", 26, "React Components & State", "use-effect", [["Why do I need a cleanup in useEffect?", "Great question! Here's the short version:\n\n- **useEffect** runs code after React renders — for side effects like fetching, timers or subscriptions.\n- The **dependency array** controls when it re-runs; returning a function gives you a **cleanup** that runs before the next effect or on unmount.\n\n**Rule of thumb:** If an effect starts something (timer, listener, socket), its cleanup must stop it."]]);
+  await chat("SQL joins practice", 72, "PostgreSQL & Prisma", "sql-joins", [["When should I use LEFT JOIN instead of INNER JOIN?", "Great question! Here's the short version:\n\n- **INNER JOIN** returns only rows that match in both tables.\n- **LEFT JOIN** returns every row from the left table, with NULLs where the right table has no match.\n\n**Rule of thumb:** Ask: \"Do I want rows with no match?\" — if yes, LEFT JOIN; if no, INNER JOIN."]]);
+
+  // Jubair (instructor) has two earlier AI outlines: one saved as a draft live course, one still a draft outline
+  for (const [topic, level, modules, weeks, save] of [["REST APIs with Node.js", "Intermediate", 5, 6, true], ["Intro to Python for Data Analysis", "Beginner", 5, 6, false]] as const) {
+    const o = await generateOutline({ topic, level, modules, durationWeeks: weeks, formats: ["Video lessons", "Text articles", "Quizzes"], skills: [] });
+    const outline = await prisma.courseOutline.create({ data: {
+      instructorId: jubairId, topic, level, durationWeeks: weeks, formats: ["Video lessons", "Text articles", "Quizzes"],
+      modules: o.modules as object[], learningOutcomes: o.learningOutcomes, moduleCount: o.modules.length, totalLessons: countLessons(o.modules),
+      generatedBy: o.generatedBy, generationMs: o.generationMs, createdAt: new Date(Date.now() - (save ? 9 : 2) * DAY), updatedAt: new Date(Date.now() - (save ? 9 : 2) * DAY),
+    } });
+    if (save) {
+      const course = await prisma.liveCourse.create({ data: {
+        instructorId: jubairId, title: topic, status: "DRAFT", description: `A ${level.toLowerCase()} live course on ${topic}, drafted with the AI outline generator.`,
+        whatYouGet: o.learningOutcomes, skills: ["Node.js", "Express", "REST"], faqs: [],
+        plans: { create: [{ tier: "BASIC", name: "Basic Plan", priceCents: 999, features: ["Weekly live classes", "Class recordings"] }] },
+      } });
+      await prisma.courseOutline.update({ where: { id: outline.id }, data: { status: "SAVED_TO_COURSE", liveCourseId: course.id } });
+    }
+  }
 }
 
 main().then(() => prisma.$disconnect()).catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });

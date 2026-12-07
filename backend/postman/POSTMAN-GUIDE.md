@@ -100,3 +100,22 @@ npx newman run backend/postman/Dexterity-Arsenal.postman_collection.json
 | 13 | Attach certificate proof (form-data `proof`) | 200 | Proof → strength goes up |
 | 14-17 | Bad URL / submit / submit again / get request | **422** / 201 / **409** / 200 | Verification request VR-xxxxx |
 | 18-20 | Admin pending / approve / profile verified | 200 | Connects to Member 2's admin verification |
+
+## [M4] Folder 6 - Module 2: AI-Powered Learning Assistant (Abdullah)
+Works with no key ("Dexter offline"). With `OPENAI_API_KEY` set, answers come from OpenAI instead; every test still passes.
+
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-3 | Login Abdullah / Jubair, AI mode | 200 | `offline` unless `OPENAI_API_KEY` is set |
+| 4 | Course contexts | 200 | Subscribed course first, "Lesson n of N" from Member 2's live classes |
+| 5-6 | Chat history / new chat | 200 / 201 | Seeded chats + personalised greeting |
+| 7-8 | Ask a question / quiz me | 201 | On-topic answer, multiple-choice quiz |
+| 9-10 | Mark helpful / regenerate | 200 | Feedback saved, answer replaced |
+| 11-12 | Guidance / open chat | 200 | Progress, quiz, recommended next (class, resource, session) |
+| 13-14 | Learner generates outline / bad body | **403** / **422** | Instructor-only + validation |
+| 15-16 | Generate / refine "Add a module on testing" | 201 / 200 | 6 modules → 7 modules |
+| 17 | Refine with an unknown instruction | **422** offline (200 with OpenAI) | Offline refine only knows the preset instructions |
+| 18-19 | List outlines / save as live course | 200 | DRAFT `LiveCourse` created |
+| 20 | Edit after saving | **409** | Saved outlines are locked |
+| 21 | My live courses | 200 | Connects to Member 2's live courses |
+| 22 | Delete the test chat | 200 | Cleanup |

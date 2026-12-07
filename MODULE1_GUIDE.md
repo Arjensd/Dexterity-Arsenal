@@ -154,7 +154,7 @@ Running `git diff` shows exactly what changed.
    3. **Upload proof** on a certificate (strength goes 85 → 90), paste a GitHub link and **Submit for Verification** to get the Request ID.
    4. Optional: upload `backend/sample/Rawnak_Resume_2026.docx` too. A different file gives different results, which shows the parser really reads the file.
 5. **Admin approval:** in Postman, run folder 5's last 3 requests, or call `PATCH /api/admin/instructors/:id/verify` as admin. Abdullah's bell shows "Profile verified", and he appears in the Marketplace.
-6. **Postman:** import `backend/postman/Dexterity-Arsenal.postman_collection.json` and **Run** it. All 100 requests and 157 tests pass.
+6. **Postman:** import `backend/postman/Dexterity-Arsenal.postman_collection.json` and **Run** it. All 122 requests and 196 tests pass (folder 6 is Module 2, see `MODULE2_GUIDE.md`).
 
 ## 7. Likely viva questions
 

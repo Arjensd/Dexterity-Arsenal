@@ -111,6 +111,13 @@ Re-run `npm run seed` at any time to reset all demo data.
 | Automatically populates the professional profile | `POST /instructor-profile/apply-resume` fills `headline`, `bio`, `skills`, experience, education, certifications + profile strength |
 | Simplifies the verification process | Certificate proofs, `VerificationRequest` (VR-xxxxx), shows up in Member 2's admin pending list; approving it verifies the instructor |
 
+### [M4] Module 2 / Feature 4 - AI-Powered Learning Assistant
+| Requirement | How it is implemented |
+|---|---|
+| AI tutor answers learner questions in real time (OpenAI) | `services/ai.ts` calls OpenAI Chat Completions when `OPENAI_API_KEY` is set; otherwise **Dexter offline** answers from `services/tutorKnowledge.ts` (16 topics: explanation, code example, takeaways, quiz). Chats are stored in `TutorConversation` / `TutorMessage` |
+| Answers are personalised to the learner's course and progress | Each chat is tied to a live course; progress ("Lesson 3 of 8") comes from Member 2's `LiveClass` dates + the learner's subscription. The learning-guidance panel gives a quiz, takeaways and "recommended next" (next live class, PRO resource, an instructor's open slot) |
+| AI helps instructors generate course outlines | `POST /course-outlines/generate` (topic, level, modules, weeks, formats, goals, profile skills from the [M4] resume profile) → `CourseOutline`; refine with AI, edit/reorder by hand, then **Save as live course** creates a DRAFT `LiveCourse` in Member 2's My Live Courses |
+
 ### Things I added so your two features can run on their own
 Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **instructor verification** by admin (only verified instructors are searchable), and **notifications**. Your teammates will replace/extend these with the full versions of the "common workflows"; the tables are intentionally small.
 
@@ -122,7 +129,9 @@ Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **
 | Google Calendar | **Mock** - fake event IDs + fake `meet.google.com` links, logged to the console | Fill `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` in `.env` (see below) |
 | Payments | **Mock checkout page** (`/checkout/:id`); card `4242...` succeeds, `4000 0000 0000 0002` is declined | Set `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET`; users are redirected to Stripe Checkout and the webhook `/api/subscriptions/webhook` activates them |
 
-`GET /api/health` tells you which mode is active (`googleCalendar`, `payments`).
+| AI Learning Assistant [M4] | **Dexter offline** - built-in tutor knowledge base + outline templates (no key, no cost) | Set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`, default `gpt-4o-mini`) in `backend/.env` and restart the backend |
+
+`GET /api/health` tells you which mode is active (`googleCalendar`, `payments`, `resumeParser`, `aiAssistant`).
 
 **Getting Google credentials:** Google Cloud Console -> create a project -> enable *Google Calendar API* -> OAuth consent screen -> create an *OAuth client ID* (Web) with redirect `https://developers.google.com/oauthplayground` -> open the OAuth Playground, use your own client ID/secret (gear icon), authorise scope `https://www.googleapis.com/auth/calendar.events`, exchange the code, and copy the **refresh token**. Events are created on the calendar identified by `GOOGLE_CALENDAR_ID` (default `primary`).
 
@@ -130,7 +139,7 @@ Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **
 
 ## 4. Connecting the features with Postman - full walkthrough
 See **`backend/postman/POSTMAN-GUIDE.md`** (step by step, with the expected result of every request).
-Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
+Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
 
 ---
 
@@ -166,6 +175,13 @@ Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json
 | **[M4]** POST `/resumes/:id/parse` · GET `/resumes/:id/status` · GET/PUT `/resumes/:id/parsed` · GET `/resumes/:id/file` | owner | Parse + review extracted data |
 | **[M4]** GET `/instructor-profile` · POST `/instructor-profile/apply-resume` · POST `/instructor-profile/certifications/:i/proof` | owner | Auto-filled profile + proofs |
 | **[M4]** POST `/instructor-profile/verification` · GET `/instructor-profile/verification/:id` | owner / admin | Submit for verification |
+| **[M4]** GET `/ai-tutor/mode` | public | `openai` or `offline` |
+| **[M4]** GET `/ai-tutor/contexts` | any | Courses to ask about (subscribed first, with progress) |
+| **[M4]** GET/POST `/ai-tutor/conversations` · GET/DELETE `/ai-tutor/conversations/:id` | owner | Chat history / new chat for a course |
+| **[M4]** POST `/ai-tutor/conversations/:id/messages` · POST `.../regenerate` · PATCH `/ai-tutor/messages/:id` | owner | Ask, regenerate, helpful 👍/👎 |
+| **[M4]** GET `/ai-tutor/conversations/:id/guidance` | owner | Progress, quiz, recommended next |
+| **[M4]** POST `/course-outlines/generate` · GET `/course-outlines` · GET/PATCH/DELETE `/course-outlines/:id` | instructor | Generate / list / edit outlines |
+| **[M4]** POST `/course-outlines/:id/refine` · `/regenerate` · `/save` | instructor | Refine with AI, regenerate, save as DRAFT live course |
 
 All responses: `{ "success": true, "data": ... }` or `{ "success": false, "error": { "message", "details?" } }`.
 

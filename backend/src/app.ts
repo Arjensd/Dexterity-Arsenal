@@ -16,6 +16,9 @@ import skillExchangeRoutes from "./routes/skillExchange"; // [M1] Member 1
 import resumeRoutes from "./routes/resumes"; // [M4] Member 4
 import instructorProfileRoutes from "./routes/instructorProfile"; // [M4] Member 4
 import { parserMode } from "./services/resumeParser"; // [M4] Member 4
+import aiTutorRoutes from "./routes/aiTutor"; // [M4] Member 4 – Module 2
+import courseOutlineRoutes from "./routes/courseOutlines"; // [M4] Member 4 – Module 2
+import { aiMode } from "./services/ai"; // [M4] Member 4 – Module 2
 
 export const app = express();
 
@@ -34,6 +37,7 @@ app.get("/api/health", (_req, res) =>
     googleCalendar: googleConfigured ? "google" : "mock",
     payments: stripeConfigured ? "stripe" : "mock",
     resumeParser: parserMode(), // [M4] "affinda" or "local"
+    aiAssistant: aiMode(), // [M4] Module 2: "openai" or "offline"
   }),
 );
 
@@ -47,6 +51,8 @@ app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/skill-exchange", skillExchangeRoutes); // [M1] Skill Exchange & Partner Matching
 app.use("/api/resumes", resumeRoutes); // [M4] Resume upload & parsing
 app.use("/api/instructor-profile", instructorProfileRoutes); // [M4] Auto-filled profile & verification
+app.use("/api/ai-tutor", aiTutorRoutes); // [M4] Module 2: AI tutor (learner)
+app.use("/api/course-outlines", courseOutlineRoutes); // [M4] Module 2: AI course outline generator (instructor)
 
 app.use(notFoundHandler);
 app.use(errorHandler);
