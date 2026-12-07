@@ -111,6 +111,14 @@ Re-run `npm run seed` at any time to reset all demo data.
 | Automatically populates the professional profile | `POST /instructor-profile/apply-resume` fills `headline`, `bio`, `skills`, experience, education, certifications + profile strength |
 | Simplifies the verification process | Certificate proofs, `VerificationRequest` (VR-xxxxx), shows up in Member 2's admin pending list; approving it verifies the instructor |
 
+### [M1] Module 2 / Feature 1 - Course Creation & Marketplace
+| Requirement | How it is implemented |
+|---|---|
+| Instructors create, upload and sell structured video or text courses | `VideoCourse` → `VideoSection` → `VideoLesson` (VIDEO upload via multer / TEXT / QUIZ) + `LessonResource`; publishing checklist (basics, thumbnail, price, ≥ 5 ready lessons) → `POST /courses/:id/submit` → admin `POST /courses/admin/:id/review` publishes it |
+| Learners search courses by topic and preview outlines | `GET /courses?search&category&level&maxPrice&free&sort`; `GET /courses/:id` returns the outline with free-preview lessons, while locked lessons expose no content |
+| Purchase full access | `POST /courses/:id/purchase` with the same mock card gateway as Member 2 (4242 ok / 4000…0002 declined); `CourseEnrollment` unique per learner + course, inside a transaction |
+| Track completion progress | `LessonProgress` per lesson → `GET /enrollments/:id/progress` (overall %, per section, minutes, next lesson, daily streak); quizzes are checked on the server |
+
 ### [M4] Module 2 / Feature 4 - AI-Powered Learning Assistant
 | Requirement | How it is implemented |
 |---|---|
@@ -139,7 +147,7 @@ Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **
 
 ## 4. Connecting the features with Postman - full walkthrough
 See **`backend/postman/POSTMAN-GUIDE.md`** (step by step, with the expected result of every request).
-Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
+Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant, folder 7 = [M1] Module 2 Course Creation & Marketplace (uses `backend/sample/course/*.mp4`) (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
 
 ---
 
@@ -175,6 +183,16 @@ Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json
 | **[M4]** POST `/resumes/:id/parse` · GET `/resumes/:id/status` · GET/PUT `/resumes/:id/parsed` · GET `/resumes/:id/file` | owner | Parse + review extracted data |
 | **[M4]** GET `/instructor-profile` · POST `/instructor-profile/apply-resume` · POST `/instructor-profile/certifications/:i/proof` | owner | Auto-filled profile + proofs |
 | **[M4]** POST `/instructor-profile/verification` · GET `/instructor-profile/verification/:id` | owner / admin | Submit for verification |
+| **[M1]** GET `/courses` · `/courses/categories` · `/courses/:id` | public | Marketplace search / topics / course preview |
+| **[M1]** POST `/courses/:id/wishlist` · POST `/courses/:id/purchase` | learner | Wishlist, buy full access (mock card) |
+| **[M1]** GET `/courses/lessons/:id/video` · `/courses/resources/:id/download` (`?token=`) | buyer / preview | Stream a lesson, download a resource |
+| **[M1]** GET `/enrollments` · `/enrollments/course/:courseId` · `/enrollments/:id/progress` | buyer | My Learning, lesson player, progress |
+| **[M1]** POST/DELETE `/enrollments/:id/lessons/:lessonId/complete` · POST `.../quiz` · PUT `.../note` · PUT `/enrollments/:id/position` | buyer | Complete lessons, quizzes, notes, resume position |
+| **[M1]** GET/POST `/courses/:id/questions` · PATCH `/courses/questions/:qid/answer` | buyer / instructor | Course Q&A |
+| **[M1]** POST `/courses` · GET `/courses/teach/mine` · GET `/courses/:id/edit` · PATCH/DELETE `/courses/:id` · POST `/courses/:id/thumbnail` | instructor | Create / edit a course |
+| **[M1]** POST `/courses/:id/sections` · PATCH/DELETE `/courses/sections/:id` · POST `/courses/sections/:id/lessons` (form-data `file`) | instructor | Curriculum + lesson upload |
+| **[M1]** PATCH/DELETE `/courses/lessons/:id` · POST `/courses/lessons/:id/video` · POST `/courses/lessons/:id/resources` · DELETE `/courses/resources/:id` | instructor | Edit / reorder lessons, upload video & resources |
+| **[M1]** POST `/courses/:id/submit` · GET `/courses/admin/pending` · POST `/courses/admin/:id/review` | instructor / admin | Submit for review, approve / reject |
 | **[M4]** GET `/ai-tutor/mode` | public | `openai` or `offline` |
 | **[M4]** GET `/ai-tutor/contexts` | any | Courses to ask about (subscribed first, with progress) |
 | **[M4]** GET/POST `/ai-tutor/conversations` · GET/DELETE `/ai-tutor/conversations/:id` | owner | Chat history / new chat for a course |

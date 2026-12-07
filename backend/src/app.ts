@@ -18,6 +18,8 @@ import instructorProfileRoutes from "./routes/instructorProfile"; // [M4] Member
 import { parserMode } from "./services/resumeParser"; // [M4] Member 4
 import aiTutorRoutes from "./routes/aiTutor"; // [M4] Member 4 – Module 2
 import courseOutlineRoutes from "./routes/courseOutlines"; // [M4] Member 4 – Module 2
+import videoCourseRoutes from "./routes/courses"; // [M1] Module 2
+import learningRoutes from "./routes/learning"; // [M1] Module 2
 import { aiMode } from "./services/ai"; // [M4] Member 4 – Module 2
 
 export const app = express();
@@ -53,6 +55,8 @@ app.use("/api/resumes", resumeRoutes); // [M4] Resume upload & parsing
 app.use("/api/instructor-profile", instructorProfileRoutes); // [M4] Auto-filled profile & verification
 app.use("/api/ai-tutor", aiTutorRoutes); // [M4] Module 2: AI tutor (learner)
 app.use("/api/course-outlines", courseOutlineRoutes); // [M4] Module 2: AI course outline generator (instructor)
+app.use("/api/courses", videoCourseRoutes); // [M1] Module 2: Course Creation & Marketplace
+app.use("/api/enrollments", learningRoutes); // [M1] Module 2: My Learning & progress tracking
 
 app.use(notFoundHandler);
 app.use(errorHandler);

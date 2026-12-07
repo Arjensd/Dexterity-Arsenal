@@ -3,7 +3,7 @@
 //                                     Module 2 / Feature 2 (Live Course Subscription Model)
 // [M1] Member 1 (Amed Rawnak Ishrak Bhuban): Module 1 / Feature 1 (Skill Exchange & Partner Matching)
 // [M4] Member 4 (Md. Abdullah): Module 1 / Feature 4 (AI-Powered Skill Assessment & Resume Parsing)
-//                               Module 2 / Feature 4 (AI-Powered Learning Assistant)
+//                               Module 2 / Feature 4 (AI-Powered Learning Assistant), Module 2 / Feature 1 (Course Creation & Marketplace)
 
 generator client {
   provider = "prisma-client"
@@ -109,6 +109,13 @@ model User {
   // [M4] Module 2 – AI Learning Assistant
   tutorConversations TutorConversation[]
   courseOutlines     CourseOutline[]
+
+  // [M1] Module 2 – Course Creation & Marketplace
+  videoCourses      VideoCourse[]
+  courseEnrollments CourseEnrollment[]
+  lessonNotes       LessonNote[]
+  videoQuestions    VideoCourseQuestion[]
+  courseWishlist    CourseWishlist[]
 }
 
 model Notification {
@@ -493,4 +500,164 @@ model CourseOutline {
   liveCourse LiveCourse? @relation(fields: [liveCourseId], references: [id], onDelete: SetNull)
 
   @@index([instructorId, updatedAt])
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
+// MODULE 2 / FEATURE 1 – Course Creation & Marketplace
+// Self-paced video / text courses (different from Member 2's subscription-based LiveCourse):
+// instructors build sections + lessons and submit for admin review; learners buy once and track progress.
+// ─────────────────────────────────────────────────────────────────────────────
+enum VideoCourseStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum LessonType {
+  VIDEO
+  TEXT
+  QUIZ
+}
+
+model VideoCourse {
+  id            String            @id @default(uuid())
+  instructorId  String
+  instructor    User              @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  title         String
+  subtitle      String?
+  description   String?
+  category      String
+  level         CourseLevel       @default(BEGINNER)
+  language      String            @default("English")
+  priceBdt      Int? // null = price not set yet, 0 = free
+  compareAtBdt  Int? // "was" price shown struck through
+  offerEndsAt   DateTime?
+  allowPreview  Boolean           @default(true)
+  thumbnailPath String? // uploaded image (uploads/courses/thumbs)
+  thumbColor    String? // or one of the gradient presets
+  whatYouLearn  String[]
+  status        VideoCourseStatus @default(DRAFT)
+  reviewNote    String?
+  submittedAt   DateTime?
+  publishedAt   DateTime?
+  learners      Int               @default(0)
+  ratingAvg     Float             @default(0) // filled by the Review module (Module 2 / F3); seeded for now
+  ratingCount   Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  sections    VideoSection[]
+  enrollments CourseEnrollment[]
+  questions   VideoCourseQuestion[]
+  wishlists   CourseWishlist[]
+
+  @@index([status, category])
+}
+
+model VideoSection {
+  id       String        @id @default(uuid())
+  courseId String
+  course   VideoCourse   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title    String
+  order    Int
+  lessons  VideoLesson[]
+}
+
+model VideoLesson {
+  id          String           @id @default(uuid())
+  sectionId   String
+  section     VideoSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title       String
+  type        LessonType
+  order       Int
+  durationMin Int              @default(0)
+  isPreview   Boolean          @default(false)
+  summary     String?
+  videoPath   String? // uploads/courses/videos/<file>; a VIDEO lesson without it is still a draft
+  videoName   String?
+  videoBytes  Int?
+  body        String? // TEXT lesson (Markdown-ish)
+  quiz        Json? // QUIZ lesson: [{ question, options[], answer }]
+  resources   LessonResource[]
+  progress    LessonProgress[]
+  notes       LessonNote[]
+}
+
+model LessonResource {
+  id       String      @id @default(uuid())
+  lessonId String
+  lesson   VideoLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  name     String
+  path     String
+  bytes    Int
+}
+
+model CourseEnrollment {
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       VideoCourse      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  pricePaid    Int
+  paymentRef   String
+  lastLessonId String?
+  enrolledAt   DateTime         @default(now())
+  progress     LessonProgress[]
+
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id           String           @id @default(uuid())
+  enrollmentId String
+  enrollment   CourseEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       VideoLesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt  DateTime         @default(now())
+
+  @@unique([enrollmentId, lessonId])
+}
+
+model LessonNote {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    VideoLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  body      String
+  updatedAt DateTime    @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model VideoCourseQuestion {
+  id         String      @id @default(uuid())
+  courseId   String
+  course     VideoCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId   String?
+  body       String
+  answer     String?
+  answeredAt DateTime?
+  createdAt  DateTime    @default(now())
+}
+
+model CourseWishlist {
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    VideoCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@id([userId, courseId])
 }

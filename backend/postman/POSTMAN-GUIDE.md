@@ -119,3 +119,24 @@ Works with no key ("Dexter offline"). With `OPENAI_API_KEY` set, answers come fr
 | 20 | Edit after saving | **409** | Saved outlines are locked |
 | 21 | My live courses | 200 | Connects to Member 2's live courses |
 | 22 | Delete the test chat | 200 | Cleanup |
+
+## [M1] Folder 7 - Module 2: Course Creation & Marketplace (Rawnak)
+Run it after `./reset-data.sh`. If Postman asks for files, pick `backend/sample/course/lesson-1-1-installing-python.mp4` for the video fields and `backend/sample/course/Persona_Template.pdf` for the "wrong file type" request.
+
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-3 | Login Rawnak / learner2 (buyer) / admin | 200 | Tokens saved |
+| 4-7 | **API 2.1** search + filters, bad level, topics | 200 / **400** | Search, topic, level, price, sort |
+| 8 | **API 2.2** course preview | 200 | Outline; locked lessons hide content |
+| 9-10 | Preview video (no login) / locked video | 200 / **403** | Free preview vs paid lessons |
+| 11 | Wishlist | 200 | Toggle |
+| 12-14 | **API 2.3** declined card / 4242 / buy again | **402** / 201 / **409** | Mock payment, no double purchase |
+| 15-17 | Locked video with token, My Learning, player | 200 | Buyer gets full access; quiz answers hidden |
+| 18-22 | **API 2.4** complete, quiz via complete, wrong quiz, right quiz, **API 2.5** progress | 200 / **400** / 200 | Progress per lesson / section / course, streak |
+| 23-25 | Note, Q&A question, someone else's enrollment | 200 / 201 / **404** | Notes, Q&A, privacy |
+| 26-27 | **API 2.6** create course / bad category | 201 / **422** | DRAFT course |
+| 28-33 | **API 2.7** section, **API 2.8** video upload, text, quiz, draft video, PDF as video | 201 / **400** | Lesson types + file checks |
+| 34-35 | Other user edits / submit too early | **403** / **422** | Owner-only, publishing checklist |
+| 36-38 | Upload the draft video, one more lesson, **API 2.9** submit | 200 / 201 / 200 | PENDING_REVIEW |
+| 39-42 | Edit while in review, learner → admin list, admin list, reject w/o note | **409** / **403** / 200 / **400** | Review flow rules |
+| 43-46 | Approve, found in marketplace, buy own course, my courses | 200 / 200 / **400** / 200 | Published + earnings |
