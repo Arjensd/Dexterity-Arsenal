@@ -1,6 +1,9 @@
 // Dexterity Arsenal - Prisma schema
-// Member 2 scope: Module 1 / Feature 2 (Session Scheduling & Calendar Integration)
-//                 Module 2 / Feature 2 (Live Course Subscription Model)
+// [M2] Member 2 (Md. Jubair Hossain): Module 1 / Feature 2 (Session Scheduling & Calendar Integration)
+//                                     Module 2 / Feature 2 (Live Course Subscription Model)
+// [M1] Member 1 (Amed Rawnak Ishrak Bhuban): Module 1 / Feature 1 (Skill Exchange & Partner Matching)
+// [M4] Member 4 (Md. Abdullah): Module 1 / Feature 4 (AI-Powered Skill Assessment & Resume Parsing)
+//                               Module 2 / Feature 4 (AI-Powered Learning Assistant), Module 2 / Feature 1 (Course Creation & Marketplace)
 
 generator client {
   provider = "prisma-client"
@@ -83,6 +86,36 @@ model User {
   subscriptions Subscription[]
   questions     CourseQuestion[]
   notifications Notification[]
+
+  // [M1] Skill Exchange & Partner Matching
+  location         String?
+  languages        String[]
+  exchangeSkills   ExchangeSkill[]
+  exchangePref     ExchangePreference?
+  sentRequests     ExchangeRequest[] @relation("sentRequests")
+  receivedRequests ExchangeRequest[] @relation("receivedRequests")
+  partnerReviews   PartnerReview[]
+
+  // [M4] Resume Parsing - `bio` and `skills` above are filled from the parsed resume
+  experience           Json?
+  certifications       Json?
+  education            Json?
+  profileStrength      Int                   @default(20)
+  autoFilledFromResume Boolean               @default(false)
+  verificationStatus   VerificationStatus    @default(NOT_SUBMITTED)
+  resumes              Resume[]
+  verificationRequests VerificationRequest[]
+
+  // [M4] Module 2 – AI Learning Assistant
+  tutorConversations TutorConversation[]
+  courseOutlines     CourseOutline[]
+
+  // [M1] Module 2 – Course Creation & Marketplace
+  videoCourses      VideoCourse[]
+  courseEnrollments CourseEnrollment[]
+  lessonNotes       LessonNote[]
+  videoQuestions    VideoCourseQuestion[]
+  courseWishlist    CourseWishlist[]
 }
 
 model Notification {
@@ -159,6 +192,10 @@ model LiveCourse {
   classes       LiveClass[]
   resources     CourseResource[]
   questions     CourseQuestion[]
+
+  // [M4] Module 2 – AI tutor chats about this course / the AI outline this course was created from
+  tutorConversations TutorConversation[]
+  outlines           CourseOutline[]
 
   @@index([instructorId])
 }
@@ -243,4 +280,384 @@ model CourseQuestion {
   learner User       @relation(fields: [learnerId], references: [id], onDelete: Cascade)
 
   @@index([courseId, isPriority])
+}
+
+// ─────────── [M1] Module 1 / Feature 1: Skill Exchange & Partner Matching ───────────
+
+enum SkillType {
+  TEACH
+  LEARN
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ExchangeRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+enum ExchangeStatus {
+  ACTIVE
+  COMPLETED
+}
+
+model ExchangeSkill {
+  id        String     @id @default(uuid())
+  userId    String
+  name      String
+  type      SkillType
+  level     SkillLevel
+  years     Int?
+  note      String?
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name, type])
+}
+
+model ExchangePreference {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  format      String   @default("ONLINE") // ONLINE | OFFLINE | BOTH
+  sessionType String   @default("ONE_ON_ONE") // ONE_ON_ONE | SMALL_GROUP
+  days        String[]
+  timeSlot    String?
+  location    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ExchangeRequest {
+  id            String                @id @default(uuid())
+  senderId      String
+  receiverId    String
+  senderTeaches String
+  senderLearns  String
+  format        String
+  schedule      String
+  sessions      Int                   @default(6)
+  message       String?
+  status        ExchangeRequestStatus @default(PENDING)
+  createdAt     DateTime              @default(now())
+  respondedAt   DateTime?
+
+  sender   User      @relation("sentRequests", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User      @relation("receivedRequests", fields: [receiverId], references: [id], onDelete: Cascade)
+  exchange Exchange?
+
+  @@index([receiverId, status])
+  @@index([senderId, status])
+}
+
+model Exchange {
+  id                String         @id @default(uuid())
+  requestId         String         @unique
+  totalSessions     Int
+  completedSessions Int            @default(0)
+  firstSessionAt    DateTime?
+  status            ExchangeStatus @default(ACTIVE)
+  createdAt         DateTime       @default(now())
+
+  request ExchangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+// Read-only reviews shown on the partner profile.
+// The full rating & review system is Module 2 / Feature 3 (Member 3).
+model PartnerReview {
+  id           String   @id @default(uuid())
+  userId       String
+  reviewerName String
+  rating       Int
+  comment      String
+  context      String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────── [M4] Module 1 / Feature 4: AI Skill Assessment & Resume Parsing ───────────
+
+enum ResumeStatus {
+  UPLOADED
+  PARSING
+  PARSED
+  FAILED
+}
+
+enum VerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Resume {
+  id         String       @id @default(uuid())
+  userId     String
+  fileName   String
+  fileSize   Int
+  mimeType   String
+  filePath   String
+  autoFill   Boolean      @default(true)
+  status     ResumeStatus @default(UPLOADED)
+  parser     String?
+  confidence Float?
+  parsedData Json?
+  uploadedAt DateTime     @default(now())
+  parsedAt   DateTime?
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verificationRequests VerificationRequest[]
+
+  @@index([userId])
+}
+
+model VerificationRequest {
+  id           String             @id @default(uuid())
+  requestCode  String             @unique
+  userId       String
+  resumeId     String
+  portfolioUrl String?
+  status       VerificationStatus @default(PENDING)
+  adminNote    String?
+  submittedAt  DateTime           @default(now())
+  reviewedAt   DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+// ─────────── [M4] Module 2 / Feature 4: AI-Powered Learning Assistant ───────────
+
+enum OutlineStatus {
+  DRAFT
+  SAVED_TO_COURSE
+}
+
+model TutorConversation {
+  id          String   @id @default(uuid())
+  userId      String
+  courseId    String? // the live course the questions are about (course context)
+  courseTitle String
+  lesson      String?
+  title       String   @default("New chat")
+  lastTopic   String? // the topic Dexter talked about last (used for follow-ups and the quiz)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   LiveCourse?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  messages TutorMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model TutorMessage {
+  id             String   @id @default(uuid())
+  conversationId String
+  role           String // "user" | "assistant"
+  content        String
+  model          String?
+  helpful        Boolean?
+  createdAt      DateTime @default(now())
+
+  conversation TutorConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model CourseOutline {
+  id                String        @id @default(uuid())
+  instructorId      String
+  topic             String
+  level             String
+  moduleCount       Int
+  durationWeeks     Int
+  formats           String[]
+  goals             String?
+  usedProfileSkills Boolean       @default(false)
+  modules           Json
+  learningOutcomes  Json
+  totalLessons      Int
+  generatedBy       String
+  generationMs      Int
+  status            OutlineStatus @default(DRAFT)
+  liveCourseId      String? // the draft live course created when the outline is saved
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  instructor User        @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  liveCourse LiveCourse? @relation(fields: [liveCourseId], references: [id], onDelete: SetNull)
+
+  @@index([instructorId, updatedAt])
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
+// MODULE 2 / FEATURE 1 – Course Creation & Marketplace
+// Self-paced video / text courses (different from Member 2's subscription-based LiveCourse):
+// instructors build sections + lessons and submit for admin review; learners buy once and track progress.
+// ─────────────────────────────────────────────────────────────────────────────
+enum VideoCourseStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum LessonType {
+  VIDEO
+  TEXT
+  QUIZ
+}
+
+model VideoCourse {
+  id            String            @id @default(uuid())
+  instructorId  String
+  instructor    User              @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  title         String
+  subtitle      String?
+  description   String?
+  category      String
+  level         CourseLevel       @default(BEGINNER)
+  language      String            @default("English")
+  priceBdt      Int? // null = price not set yet, 0 = free
+  compareAtBdt  Int? // "was" price shown struck through
+  offerEndsAt   DateTime?
+  allowPreview  Boolean           @default(true)
+  thumbnailPath String? // uploaded image (uploads/courses/thumbs)
+  thumbColor    String? // or one of the gradient presets
+  whatYouLearn  String[]
+  status        VideoCourseStatus @default(DRAFT)
+  reviewNote    String?
+  submittedAt   DateTime?
+  publishedAt   DateTime?
+  learners      Int               @default(0)
+  ratingAvg     Float             @default(0) // filled by the Review module (Module 2 / F3); seeded for now
+  ratingCount   Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  sections    VideoSection[]
+  enrollments CourseEnrollment[]
+  questions   VideoCourseQuestion[]
+  wishlists   CourseWishlist[]
+
+  @@index([status, category])
+}
+
+model VideoSection {
+  id       String        @id @default(uuid())
+  courseId String
+  course   VideoCourse   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title    String
+  order    Int
+  lessons  VideoLesson[]
+}
+
+model VideoLesson {
+  id          String           @id @default(uuid())
+  sectionId   String
+  section     VideoSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title       String
+  type        LessonType
+  order       Int
+  durationMin Int              @default(0)
+  isPreview   Boolean          @default(false)
+  summary     String?
+  videoPath   String? // uploads/courses/videos/<file>; a VIDEO lesson without it is still a draft
+  videoName   String?
+  videoBytes  Int?
+  body        String? // TEXT lesson (Markdown-ish)
+  quiz        Json? // QUIZ lesson: [{ question, options[], answer }]
+  resources   LessonResource[]
+  progress    LessonProgress[]
+  notes       LessonNote[]
+}
+
+model LessonResource {
+  id       String      @id @default(uuid())
+  lessonId String
+  lesson   VideoLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  name     String
+  path     String
+  bytes    Int
+}
+
+model CourseEnrollment {
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       VideoCourse      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  pricePaid    Int
+  paymentRef   String
+  lastLessonId String?
+  enrolledAt   DateTime         @default(now())
+  progress     LessonProgress[]
+
+  @@unique([userId, courseId])
+}
+
+model LessonProgress {
+  id           String           @id @default(uuid())
+  enrollmentId String
+  enrollment   CourseEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       VideoLesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt  DateTime         @default(now())
+
+  @@unique([enrollmentId, lessonId])
+}
+
+model LessonNote {
+  id        String      @id @default(uuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    VideoLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  body      String
+  updatedAt DateTime    @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model VideoCourseQuestion {
+  id         String      @id @default(uuid())
+  courseId   String
+  course     VideoCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId   String?
+  body       String
+  answer     String?
+  answeredAt DateTime?
+  createdAt  DateTime    @default(now())
+}
+
+model CourseWishlist {
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    VideoCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@id([userId, courseId])
 }
