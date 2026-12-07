@@ -9,6 +9,8 @@ const DEMO = [
   { label: "Learner", email: "learner@dexterity.test" },
   { label: "Instructor", email: "jubair@dexterity.test" },
   { label: "Admin", email: "admin@dexterity.test" },
+  { label: "Rawnak · Skill Exchange", email: "rawnak@dexterity.test" }, // [M1] Member 1 demo
+  { label: "Abdullah · Resume Parser", email: "abdullah@dexterity.test" }, // [M4] Member 4 demo
 ];
 
 function LoginForm() {

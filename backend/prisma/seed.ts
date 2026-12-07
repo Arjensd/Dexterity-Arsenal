@@ -4,6 +4,7 @@
  */
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma";
+import { countLessons, generateOutline } from "../src/services/ai"; // [M4] Module 2
 
 const PASSWORD = "Password123!";
 const DAY = 86_400_000;
@@ -16,6 +17,12 @@ function dhaka(dayOffset: number, hh: number, mm = 0) {
 
 async function main() {
   await prisma.$transaction([
+    // [M1] + [M4] tables first (they reference users)
+    prisma.tutorMessage.deleteMany(), prisma.tutorConversation.deleteMany(), prisma.courseOutline.deleteMany(), // [M4] Module 2
+    prisma.courseWishlist.deleteMany(), prisma.videoCourseQuestion.deleteMany(), prisma.lessonNote.deleteMany(), prisma.lessonProgress.deleteMany(), // [M1] Module 2
+    prisma.courseEnrollment.deleteMany(), prisma.lessonResource.deleteMany(), prisma.videoLesson.deleteMany(), prisma.videoSection.deleteMany(), prisma.videoCourse.deleteMany(),
+    prisma.verificationRequest.deleteMany(), prisma.resume.deleteMany(), prisma.partnerReview.deleteMany(),
+    prisma.exchange.deleteMany(), prisma.exchangeRequest.deleteMany(), prisma.exchangePreference.deleteMany(), prisma.exchangeSkill.deleteMany(),
     prisma.courseQuestion.deleteMany(), prisma.courseResource.deleteMany(), prisma.liveClass.deleteMany(),
     prisma.subscription.deleteMany(), prisma.subscriptionPlan.deleteMany(), prisma.liveCourse.deleteMany(),
     prisma.sessionBooking.deleteMany(), prisma.availabilitySlot.deleteMany(),
@@ -146,10 +153,289 @@ async function main() {
     },
   });
 
+  await seedSkillExchangeAndResumes(mk, { jubair, nusrat, tanvir, learner });
+  await seedAiAssistant(fullstack.id, jubair.id); // [M4] Module 2
+  await seedCourseMarketplace(); // [M1] Module 2
+
   console.log("Seeded. Accounts (password: " + PASSWORD + "):");
   console.log("  admin@dexterity.test | learner@dexterity.test | learner2@dexterity.test");
   console.log("  jubair@dexterity.test | nusrat@dexterity.test | tanvir@dexterity.test | pending@dexterity.test");
+  console.log("  [M1] rawnak@dexterity.test (Skill Exchange + Course Marketplace demo) | [M4] abdullah@dexterity.test (Resume Parser + AI Tutor demo)");
   void learner; void learner2;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Skill Exchange demo data   ·   [M4] Member 4 – Resume Parser demo account
+// ─────────────────────────────────────────────────────────────────────────────
+type Lvl = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+type ExchangeSeed = {
+  teach: [string, Lvl, number?, string?][];
+  learn: [string, Lvl, string?][];
+  pref: { format: string; sessionType?: string; days: string[]; timeSlot: string; location?: string };
+};
+
+async function seedSkillExchangeAndResumes(
+  mk: (data: Parameters<typeof prisma.user.create>[0]["data"] extends infer D ? Omit<D, "passwordHash"> : never) => ReturnType<typeof prisma.user.create>,
+  existing: { jubair: { id: string }; nusrat: { id: string }; tanvir: { id: string }; learner: { id: string } },
+) {
+  const give = async (userId: string, x: ExchangeSeed, languages: string[], location?: string) => {
+    await prisma.exchangeSkill.createMany({ data: [
+      ...x.teach.map(([name, level, years, note]) => ({ userId, name, level, years: years ?? null, note: note ?? null, type: "TEACH" as const })),
+      ...x.learn.map(([name, level, note]) => ({ userId, name, level, note: note ?? null, type: "LEARN" as const })),
+    ] });
+    await prisma.exchangePreference.create({ data: { userId, sessionType: "ONE_ON_ONE", ...x.pref } });
+    await prisma.user.update({ where: { id: userId }, data: { languages, location } });
+  };
+
+  // [M1] the Skill Exchange demo user
+  const rawnak = await mk({ name: "Amed Rawnak Ishrak Bhuban", email: "rawnak@dexterity.test", phone: "01700000020", role: "LEARNER", headline: "CSE Student · Python tutor", ratingAvg: 4.8, ratingCount: 9, isVerified: true });
+  await give(rawnak.id, {
+    teach: [["Python Programming", "ADVANCED", 3, "Taught 12 peers"], ["Data Structures & Algorithms", "ADVANCED", 2, "CSE coursework + contests"], ["Excel & Data Analysis", "INTERMEDIATE", 1, "Pivot tables, charts"]],
+    learn: [["UI/UX Design", "BEGINNER", "Goal: design app screens in Figma"], ["Guitar", "BEGINNER", "Goal: play basic chords"], ["Public Speaking", "INTERMEDIATE", "Goal: present confidently"]],
+    pref: { format: "ONLINE", days: ["Mon", "Wed", "Sat"], timeSlot: "Evenings · 6–9 PM", location: "Mohakhali, Dhaka" },
+  }, ["Bangla", "English"], "Mohakhali, Dhaka");
+
+  // [M4] the Resume Parser demo user – starts with an empty profile; the parser fills it
+  const abdullah = await mk({ name: "Md. Abdullah", email: "abdullah@dexterity.test", phone: "01700000021", role: "LEARNER", headline: "Frontend Developer", ratingAvg: 4.7, ratingCount: 8 });
+  await give(abdullah.id, { teach: [["UI/UX Design", "INTERMEDIATE", 2], ["React.js", "ADVANCED", 2]], learn: [["Python Programming", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Sat", "Sun"], timeSlot: "Evenings · 8–10 PM" } }, ["Bangla", "English"], "Dhaka");
+
+  // Member 2's seeded people also take part in skill exchange
+  await give(existing.tanvir.id, { teach: [["UI/UX Design", "EXPERT", 6], ["Figma", "EXPERT", 5], ["User Research", "ADVANCED", 4]], learn: [["Python Programming", "BEGINNER"], ["SQL", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Mon", "Wed", "Thu"], timeSlot: "Evenings · 7–9 PM" } }, ["Bangla", "English"], "Dhaka");
+  await give(existing.nusrat.id, { teach: [["Machine Learning", "EXPERT", 5], ["Data Visualization", "ADVANCED", 4]], learn: [["Public Speaking", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Tue", "Thu"], timeSlot: "Evenings · 8–10 PM" } }, ["Bangla", "English"], "Dhaka");
+  await give(existing.jubair.id, { teach: [["React.js", "EXPERT", 8], ["Node.js", "EXPERT", 7]], learn: [["Guitar", "BEGINNER"]],
+    pref: { format: "BOTH", days: ["Fri", "Sat"], timeSlot: "Mornings · 9–11 AM" } }, ["Bangla", "English"], "Banani, Dhaka");
+  await give(existing.learner.id, { teach: [["Public Speaking", "ADVANCED", 3]], learn: [["Python Programming", "BEGINNER"]],
+    pref: { format: "ONLINE", days: ["Wed", "Sat"], timeSlot: "Evenings · 7–9 PM" } }, ["Bangla", "English"], "Uttara, Dhaka");
+
+  // extra skill-exchange partners
+  const partners: [string, string, string, string, number, number, boolean, string[], ExchangeSeed][] = [
+    ["Tanvir Hasan", "tanvir.hasan", "Music Teacher", "Dhanmondi, Dhaka", 4.8, 21, true, ["Bangla", "English"],
+      { teach: [["Guitar", "EXPERT", 5]], learn: [["Data Structures & Algorithms", "BEGINNER"]], pref: { format: "BOTH", days: ["Sat", "Sun"], timeSlot: "Evenings · 6–8 PM" } }],
+    ["Sadia Islam", "sadia", "Debate Coach", "Gulshan, Dhaka", 4.7, 18, true, ["Bangla", "English"],
+      { teach: [["Public Speaking", "EXPERT", 4]], learn: [["Excel & Data Analysis", "BEGINNER"]], pref: { format: "ONLINE", days: ["Wed", "Fri"], timeSlot: "Evenings · 7–9 PM" } }],
+    ["Rafiul Karim", "rafiul", "Frontend Developer", "Online", 4.6, 14, false, ["English"],
+      { teach: [["UI/UX Design", "ADVANCED", 3]], learn: [["Data Structures & Algorithms", "INTERMEDIATE"]], pref: { format: "ONLINE", days: ["Mon"], timeSlot: "Evenings · 7–9 PM" } }],
+    ["Farzana Kabir", "farzana", "UX Researcher", "Banani, Dhaka", 4.8, 11, true, ["English"],
+      { teach: [["UI/UX Design", "ADVANCED", 4], ["User Research", "EXPERT", 5]], learn: [["Excel & Data Analysis", "BEGINNER"]], pref: { format: "ONLINE", sessionType: "SMALL_GROUP", days: ["Wed", "Sat"], timeSlot: "Mornings · 9–11 AM" } }],
+    ["Tasnim Rahman", "tasnim", "Toastmasters Area Director", "Banani, Dhaka", 4.9, 27, true, ["Bangla", "English"],
+      { teach: [["Public Speaking", "EXPERT", 6]], learn: [["Data Structures & Algorithms", "BEGINNER"]], pref: { format: "ONLINE", days: ["Mon", "Wed"], timeSlot: "Evenings · 8–10 PM" } }],
+    ["Lamia Akter", "lamia", "UI Designer at Shohoz", "Mirpur, Dhaka", 4.6, 12, true, ["Bangla"],
+      { teach: [["UI/UX Design", "ADVANCED", 3], ["Figma", "ADVANCED", 3]], learn: [["Data Structures & Algorithms", "BEGINNER"]], pref: { format: "BOTH", days: ["Mon", "Sat"], timeSlot: "Afternoons · 3–5 PM" } }],
+    ["Mahir Hossain", "mahir", "Session Guitarist", "Uttara, Dhaka", 4.5, 9, false, ["Bangla"],
+      { teach: [["Guitar", "ADVANCED", 7]], learn: [["Python Programming", "BEGINNER"]], pref: { format: "OFFLINE", days: ["Fri", "Sat"], timeSlot: "Evenings · 6–8 PM", location: "Uttara, Dhaka" } }],
+    ["Arif Chowdhury", "arif", "Graphic Designer", "Chattogram", 4.3, 6, false, ["Bangla", "English"],
+      { teach: [["UI/UX Design", "INTERMEDIATE", 2]], learn: [["Excel & Data Analysis", "BEGINNER"]], pref: { format: "ONLINE", days: ["Sun", "Tue"], timeSlot: "Evenings · 9–11 PM" } }],
+    ["Shafin Ahmed", "shafin", "Student debater", "Mohammadpur, Dhaka", 4.2, 3, false, ["Bangla"],
+      { teach: [["Public Speaking", "INTERMEDIATE", 2]], learn: [["Python Programming", "BEGINNER"]], pref: { format: "OFFLINE", days: ["Sat"], timeSlot: "Mornings · 10–12 AM", location: "Mohammadpur, Dhaka" } }],
+  ];
+  const id: Record<string, string> = {};
+  for (const [name, handle, headline, location, ratingAvg, ratingCount, isVerified, languages, x] of partners) {
+    const u = await mk({ name, email: `${handle}@dexterity.test`, role: "LEARNER", headline, ratingAvg, ratingCount, isVerified });
+    await give(u.id, x, languages, location);
+    id[handle] = u.id;
+  }
+
+  // read-only reviews for partner profiles (full review system = Module 2 / Feature 3)
+  await prisma.partnerReview.createMany({ data: [
+    { userId: existing.tanvir.id, reviewerName: "Mahir H.", rating: 5, comment: "Super patient and structured. My Figma skills improved a lot in 4 sessions.", context: "Figma ⇄ JavaScript" },
+    { userId: existing.tanvir.id, reviewerName: "Farzana K.", rating: 5, comment: "Great at explaining UX thinking with real examples from his work.", context: "UI/UX ⇄ Statistics" },
+    { userId: id["tanvir.hasan"], reviewerName: "Lamia A.", rating: 5, comment: "Made chords click in the first week. Highly recommend!", context: "Guitar ⇄ Figma" },
+    { userId: id.sadia, reviewerName: "Tasnim R.", rating: 4, comment: "Practical drills that actually helped me before my presentation.", context: "Public Speaking ⇄ SQL" },
+  ] });
+
+  // [M1] requests for Rawnak: two pending, one declined (archived) and one active exchange
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000);
+  await prisma.exchangeRequest.create({ data: { senderId: id["tanvir.hasan"], receiverId: rawnak.id, senderTeaches: "Guitar", senderLearns: "Data Structures & Algorithms", format: "ONLINE", schedule: "Weekly · Sat, 6:00 PM", sessions: 6, createdAt: ago(2),
+    message: "Hey Amed! I'm preparing for coding interviews and would love DSA help. I've taught guitar for 5 years — happy to start from basic chords!" } });
+  await prisma.exchangeRequest.create({ data: { senderId: id.sadia, receiverId: rawnak.id, senderTeaches: "Public Speaking", senderLearns: "Excel & Data Analysis", format: "ONLINE", schedule: "Weekly · Wed, 7:30 PM", sessions: 4, createdAt: ago(26),
+    message: "I coach debate and need Excel for my research data. Let's swap — I can help you present with confidence." } });
+  await prisma.exchangeRequest.create({ data: { senderId: id.shafin, receiverId: rawnak.id, senderTeaches: "Public Speaking", senderLearns: "Python Programming", format: "OFFLINE", schedule: "Weekly · Sat, 10:00 AM", sessions: 4, createdAt: ago(120), status: "DECLINED", respondedAt: ago(100) } });
+  const active = await prisma.exchangeRequest.create({ data: { senderId: id.rafiul, receiverId: rawnak.id, senderTeaches: "UI/UX Design", senderLearns: "Data Structures & Algorithms", format: "ONLINE", schedule: "Weekly · Mon, 7:00 PM", sessions: 6, createdAt: ago(400), status: "ACCEPTED", respondedAt: ago(390) } });
+  await prisma.exchange.create({ data: { requestId: active.id, totalSessions: 6, completedSessions: 3, firstSessionAt: ago(380) } });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M4] Member 4 – Module 2 / Feature 4: AI Learning Assistant demo data
+// ─────────────────────────────────────────────────────────────────────────────
+async function seedAiAssistant(fullstackId: string, jubairId: string) {
+  const abdullah = await prisma.user.findUniqueOrThrow({ where: { email: "abdullah@dexterity.test" } });
+  // Abdullah is a Pro subscriber of the Full-Stack course → the tutor has real course context + progress
+  const pro = await prisma.subscriptionPlan.findFirstOrThrow({ where: { courseId: fullstackId, tier: "PRO" } });
+  const start = new Date(Date.now() - 20 * DAY);
+  await prisma.subscription.create({ data: { learnerId: abdullah.id, courseId: fullstackId, planId: pro.id, status: "ACTIVE", currentPeriodStart: start, currentPeriodEnd: new Date(start.getTime() + 30 * DAY) } });
+  // two earlier classes so progress isn't 0%
+  for (const [i, title] of ["Course Kickoff & Setup", "Git & GitHub Workflow"].entries()) {
+    await prisma.liveClass.create({ data: { courseId: fullstackId, title, startsAt: new Date(Date.now() - (14 - i * 7) * DAY), durationMin: 90, meetingLink: `https://meet.jit.si/DexterityArsenal-fullstack-past${i + 1}` } });
+  }
+  const chat = async (title: string, ageH: number, lesson: string, topic: string, turns: [string, string][]) => {
+    const at = (k: number) => new Date(Date.now() - ageH * 3_600_000 + k * 60_000);
+    await prisma.tutorConversation.create({ data: {
+      userId: abdullah.id, courseId: fullstackId, courseTitle: "Full-Stack Development Course", lesson, title, lastTopic: topic,
+      createdAt: at(0), updatedAt: at(turns.length * 2),
+      messages: { create: [
+        { role: "assistant", model: "greeting", content: `Hi Abdullah! I'm Dexter, your AI tutor for **Full-Stack Development Course**. Ask me anything about ${lesson} — or pick one of the suggestions below.`, createdAt: at(0) },
+        ...turns.flatMap(([q, a], k) => [{ role: "user", content: q, createdAt: at(2 * k + 1) }, { role: "assistant", model: "dexter-offline", content: a, createdAt: at(2 * k + 2) }]),
+      ] },
+    } });
+  };
+  await chat("useEffect cleanup explained", 26, "React Components & State", "use-effect", [["Why do I need a cleanup in useEffect?", "Great question! Here's the short version:\n\n- **useEffect** runs code after React renders — for side effects like fetching, timers or subscriptions.\n- The **dependency array** controls when it re-runs; returning a function gives you a **cleanup** that runs before the next effect or on unmount.\n\n**Rule of thumb:** If an effect starts something (timer, listener, socket), its cleanup must stop it."]]);
+  await chat("SQL joins practice", 72, "PostgreSQL & Prisma", "sql-joins", [["When should I use LEFT JOIN instead of INNER JOIN?", "Great question! Here's the short version:\n\n- **INNER JOIN** returns only rows that match in both tables.\n- **LEFT JOIN** returns every row from the left table, with NULLs where the right table has no match.\n\n**Rule of thumb:** Ask: \"Do I want rows with no match?\" — if yes, LEFT JOIN; if no, INNER JOIN."]]);
+
+  // Jubair (instructor) has two earlier AI outlines: one saved as a draft live course, one still a draft outline
+  for (const [topic, level, modules, weeks, save] of [["REST APIs with Node.js", "Intermediate", 5, 6, true], ["Intro to Python for Data Analysis", "Beginner", 5, 6, false]] as const) {
+    const o = await generateOutline({ topic, level, modules, durationWeeks: weeks, formats: ["Video lessons", "Text articles", "Quizzes"], skills: [] });
+    const outline = await prisma.courseOutline.create({ data: {
+      instructorId: jubairId, topic, level, durationWeeks: weeks, formats: ["Video lessons", "Text articles", "Quizzes"],
+      modules: o.modules as object[], learningOutcomes: o.learningOutcomes, moduleCount: o.modules.length, totalLessons: countLessons(o.modules),
+      generatedBy: o.generatedBy, generationMs: o.generationMs, createdAt: new Date(Date.now() - (save ? 9 : 2) * DAY), updatedAt: new Date(Date.now() - (save ? 9 : 2) * DAY),
+    } });
+    if (save) {
+      const course = await prisma.liveCourse.create({ data: {
+        instructorId: jubairId, title: topic, status: "DRAFT", description: `A ${level.toLowerCase()} live course on ${topic}, drafted with the AI outline generator.`,
+        whatYouGet: o.learningOutcomes, skills: ["Node.js", "Express", "REST"], faqs: [],
+        plans: { create: [{ tier: "BASIC", name: "Basic Plan", priceCents: 999, features: ["Weekly live classes", "Class recordings"] }] },
+      } });
+      await prisma.courseOutline.update({ where: { id: outline.id }, data: { status: "SAVED_TO_COURSE", liveCourseId: course.id } });
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Module 2 / Feature 1: Course Creation & Marketplace demo data
+// ─────────────────────────────────────────────────────────────────────────────
+type LessonSeed = [title: string, type: "VIDEO" | "TEXT" | "QUIZ", min: number, preview?: boolean];
+type CourseSeed = {
+  by: string; title: string; subtitle: string; category: string; level: "BEGINNER" | "INTERMEDIATE" | "ADVANCED"; price: number; was?: number;
+  color: string; learners: number; rating: number; ratingCount: number; publishedDaysAgo: number; learn: string[]; sections: [string, LessonSeed[]][];
+};
+
+async function seedCourseMarketplace() {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const user = (handle: string) => prisma.user.findUniqueOrThrow({ where: { email: `${handle}@dexterity.test` } });
+  // sample media → uploads/courses (reset-data.sh wipes uploads/, the seed puts the demo files back)
+  const dir = (d: string) => { const p = path.join(process.cwd(), "uploads", "courses", d); fs.mkdirSync(p, { recursive: true }); return p; };
+  const sample = (f: string) => path.join(process.cwd(), "sample", "course", f);
+  const copy = (f: string, d: string, as = f) => { const to = path.join(dir(d), as); fs.copyFileSync(sample(f), to); return { path: to, bytes: fs.statSync(to).size }; };
+  const sharedVideo = copy("demo-lesson.mp4", "videos", "seed-demo-lesson.mp4");
+
+  const quiz = (topic: string) => [
+    { question: `Which of these is the best first step when learning ${topic}?`, options: ["Memorise every term", "Understand the core idea with a small example", "Skip the basics"], answer: 1 },
+    { question: "What helps you remember a new skill best?", options: ["Practising it on a small project", "Reading about it once", "Watching without trying"], answer: 0 },
+  ];
+  const text = (title: string) => `### ${title}\n\nThis reading summarises the key ideas of the section.\n\n- Start with the goal: what problem are we solving?\n- Work through a small, concrete example.\n- Write down one thing you will try in your own project.\n\n**Tip:** keep your notes in the Notes tab next to the lesson.`;
+
+  async function course(c: CourseSeed, status: "PUBLISHED" | "PENDING_REVIEW" = "PUBLISHED") {
+    const ins = await user(c.by);
+    const vc = await prisma.videoCourse.create({ data: {
+      instructorId: ins.id, title: c.title, subtitle: c.subtitle, description: c.subtitle, category: c.category, level: c.level, language: "Bangla + English",
+      priceBdt: c.price, compareAtBdt: c.was ?? null, offerEndsAt: c.was ? new Date(Date.now() + 2 * DAY) : null, thumbColor: c.color, whatYouLearn: c.learn,
+      status, learners: c.learners, ratingAvg: c.rating, ratingCount: c.ratingCount,
+      submittedAt: new Date(Date.now() - (c.publishedDaysAgo + 2) * DAY), publishedAt: status === "PUBLISHED" ? new Date(Date.now() - c.publishedDaysAgo * DAY) : null,
+      createdAt: new Date(Date.now() - (c.publishedDaysAgo + 5) * DAY),
+    } });
+    const lessons: { id: string; title: string }[] = [];
+    for (const [si, [stitle, ls]] of c.sections.entries()) {
+      const s = await prisma.videoSection.create({ data: { courseId: vc.id, title: stitle, order: si + 1 } });
+      for (const [li, [title, type, min, preview]] of ls.entries()) {
+        const l = await prisma.videoLesson.create({ data: {
+          sectionId: s.id, title, type, order: li + 1, durationMin: min, isPreview: !!preview,
+          ...(type === "VIDEO" ? { videoPath: sharedVideo.path, videoName: "lesson.mp4", videoBytes: sharedVideo.bytes } : {}),
+          ...(type === "TEXT" ? { body: text(title) } : {}), ...(type === "QUIZ" ? { quiz: quiz(c.title) } : {}),
+        } });
+        lessons.push(l);
+      }
+    }
+    return { ...vc, lessons };
+  }
+
+  const V = (t: string, m: number, p?: boolean): LessonSeed => [t, "VIDEO", m, p];
+  const T = (t: string, m: number): LessonSeed => [t, "TEXT", m];
+  const Q = (t: string, m: number): LessonSeed => [t, "QUIZ", m];
+
+  // Figma 2.2 / 2.3 flagship course: 5 sections · 32 lessons
+  const uiux = await course({
+    by: "tanvir", title: "UI/UX Design Fundamentals with Figma", subtitle: "Go from zero to designing real app screens: research, wireframes, visual design and clickable prototypes.",
+    category: "Design", level: "BEGINNER", price: 1999, was: 3499, color: "pink", learners: 1240, rating: 4.9, ratingCount: 1240, publishedDaysAgo: 60,
+    learn: ["Understand UX research and user personas", "Create wireframes and user flows", "Apply color, typography and layout", "Build interactive prototypes in Figma"],
+    sections: [
+      ["Introduction to UX & UI", [V("Welcome & course overview", 4, true), V("What is UX vs UI?", 9, true), T("Reading: The design process", 8), V("Tour of Figma", 15), Q("Section 1 quiz", 12)]],
+      ["User Research & Personas", [V("What is user research?", 9), V("Interviews & surveys", 14), V("Creating user personas", 16), V("Empathy maps", 11), V("Journey mapping", 17), Q("Section quiz", 10)]],
+      ["Wireframing & User Flows", [V("Low vs high fidelity", 12), V("Sketching wireframes", 18), V("User flows in FigJam", 21), T("Reading: Information architecture", 10), V("Wireframing a sign-up flow", 24), V("Feedback & iteration", 15), Q("Section quiz", 10)]],
+      ["Visual Design in Figma", [V("Color theory for UI", 17), V("Typography that reads well", 16), V("Spacing & layout grids", 19), V("Auto layout", 22), V("Components & variants", 24), T("Reading: Accessibility basics", 9), V("Designing the home screen", 25), Q("Section quiz", 10)]],
+      ["Prototyping & Handoff", [V("Prototype connections", 14), V("Smart animate", 13), V("Usability testing your prototype", 18), V("Developer handoff", 16), T("Reading: Building your portfolio", 12), Q("Final quiz", 15)]],
+    ],
+  });
+  const personas = uiux.lessons.find((l) => l.title === "Creating user personas")!;
+  for (const f of ["Persona_Template.pdf", "User_Research_Plan.pdf"]) {
+    const c = copy(f, "resources", `seed-${f}`);
+    await prisma.lessonResource.create({ data: { lessonId: personas.id, name: f, path: c.path, bytes: c.bytes } });
+  }
+
+  const S3 = (a: string, b: string, c: string, topic: string): [string, LessonSeed[]][] => [
+    [a, [V(`Welcome to ${topic}`, 5, true), V(`${a}: the big picture`, 12), T(`Reading: ${a} cheat sheet`, 8)]],
+    [b, [V(`${b} step by step`, 16), V(`${b} in practice`, 18), V(`Common mistakes`, 11)]],
+    [c, [V(`${c} walkthrough`, 20), T(`Reading: Next steps`, 7), Q("Final quiz", 10)]],
+  ];
+  const catalogue: CourseSeed[] = [
+    { by: "lamia", title: "Design Systems for Product Teams", subtitle: "Build and scale a design system your developers will love.", category: "Design", level: "INTERMEDIATE", price: 2499, color: "sky", learners: 612, rating: 4.7, ratingCount: 612, publishedDaysAgo: 90, learn: ["Plan tokens, components and documentation", "Build a component library in Figma", "Roll a system out to a team"], sections: S3("Foundations & tokens", "Components & variants", "Documentation & rollout", "design systems") },
+    { by: "tanvir", title: "User Research & Usability Testing", subtitle: "Plan studies, run interviews and turn findings into design decisions.", category: "Design", level: "BEGINNER", price: 1499, was: 1999, color: "orange", learners: 430, rating: 4.8, ratingCount: 430, publishedDaysAgo: 10, learn: ["Write a research plan", "Run user interviews", "Test prototypes with real users"], sections: S3("Research planning", "Interviews & surveys", "Usability testing", "user research") },
+    { by: "lamia", title: "Mobile App UI: From Wireframe to Prototype", subtitle: "Design a complete mobile app in Figma, screen by screen.", category: "Design", level: "INTERMEDIATE", price: 2999, color: "violet", learners: 905, rating: 4.6, ratingCount: 905, publishedDaysAgo: 120, learn: ["Design for iOS and Android", "Build reusable mobile components", "Prototype gestures and transitions"], sections: S3("Mobile patterns", "Designing the screens", "Prototyping on device", "mobile UI") },
+    { by: "arif", title: "UX Writing: Words That Work", subtitle: "Write clear buttons, errors and onboarding that users understand.", category: "Design", level: "BEGINNER", price: 0, color: "emerald", learners: 221, rating: 4.5, ratingCount: 221, publishedDaysAgo: 45, learn: ["Write clear microcopy", "Fix confusing error messages", "Set a voice & tone"], sections: S3("Why words matter", "Microcopy", "Voice & tone", "UX writing") },
+    { by: "tanvir", title: "Advanced Prototyping in Figma", subtitle: "Variables, conditional logic and realistic interactions.", category: "Design", level: "ADVANCED", price: 2199, color: "pink", learners: 377, rating: 4.9, ratingCount: 377, publishedDaysAgo: 75, learn: ["Use variables and conditions", "Build realistic micro-interactions", "Prototype complete user journeys"], sections: S3("Variables", "Conditional logic", "Advanced interactions", "advanced prototyping") },
+    { by: "nusrat", title: "Python for Data Analysis with Pandas", subtitle: "Clean, explore and visualise real datasets with Python.", category: "Data Science", level: "BEGINNER", price: 1799, was: 2499, color: "indigo", learners: 1530, rating: 4.8, ratingCount: 1530, publishedDaysAgo: 150, learn: ["Load and clean data with Pandas", "Group, filter and summarise", "Make clear charts"], sections: S3("Python & Jupyter basics", "Pandas DataFrames", "Charts & reporting", "data analysis") },
+    { by: "nusrat", title: "Machine Learning Basics", subtitle: "Train your first models with scikit-learn — no heavy maths.", category: "Data Science", level: "INTERMEDIATE", price: 2499, color: "violet", learners: 860, rating: 4.7, ratingCount: 860, publishedDaysAgo: 100, learn: ["Split data the right way", "Train and evaluate models", "Avoid overfitting"], sections: S3("How ML works", "Training models", "Evaluating models", "machine learning") },
+    { by: "jubair", title: "JavaScript Essentials", subtitle: "The modern JavaScript you need before React and Node.js.", category: "Programming", level: "BEGINNER", price: 1299, color: "orange", learners: 2104, rating: 4.9, ratingCount: 2104, publishedDaysAgo: 200, learn: ["Variables, functions and arrays", "Async code with promises", "Work with the DOM"], sections: S3("JavaScript basics", "Functions & arrays", "Async JavaScript", "JavaScript") },
+    { by: "mahir", title: "Guitar for Absolute Beginners", subtitle: "Your first chords, strumming patterns and songs.", category: "Music", level: "BEGINNER", price: 999, color: "emerald", learners: 318, rating: 4.6, ratingCount: 318, publishedDaysAgo: 30, learn: ["Hold and tune the guitar", "Play 8 open chords", "Strum along to songs"], sections: S3("Getting started", "Chords & strumming", "Your first songs", "guitar") },
+    { by: "tasnim", title: "Public Speaking with Confidence", subtitle: "Structure talks, handle nerves and speak like a leader.", category: "Soft Skills", level: "BEGINNER", price: 1199, color: "sky", learners: 540, rating: 4.8, ratingCount: 540, publishedDaysAgo: 20, learn: ["Structure a clear talk", "Handle stage fright", "Use voice and body language"], sections: S3("Structuring a talk", "Delivery", "Q&A and nerves", "public speaking") },
+    { by: "tasnim", title: "Spoken English for Professionals", subtitle: "Meetings, interviews and presentations in confident English.", category: "Languages", level: "INTERMEDIATE", price: 799, color: "indigo", learners: 690, rating: 4.5, ratingCount: 690, publishedDaysAgo: 140, learn: ["Speak up in meetings", "Answer interview questions", "Present in English"], sections: S3("Everyday office English", "Meetings & calls", "Interviews & presentations", "spoken English") },
+    { by: "jubair", title: "Freelancing 101: Your First Client", subtitle: "Profiles, proposals and pricing for new freelancers.", category: "Business", level: "BEGINNER", price: 0, color: "orange", learners: 1180, rating: 4.7, ratingCount: 1180, publishedDaysAgo: 160, learn: ["Build a winning profile", "Write proposals that get replies", "Price your work"], sections: S3("Getting started", "Proposals", "Pricing & delivery", "freelancing") },
+  ];
+  const made: Record<string, Awaited<ReturnType<typeof course>>> = {};
+  for (const c of catalogue) made[c.title] = await course(c);
+
+  // Waiting for admin review (Postman folder 7 approves it)
+  await course({ by: "lamia", title: "Figma Auto Layout Masterclass", subtitle: "Responsive components with auto layout, constraints and variants.", category: "Design", level: "INTERMEDIATE", price: 1599, color: "violet", learners: 0, rating: 0, ratingCount: 0, publishedDaysAgo: 0, learn: ["Master auto layout", "Build responsive components", "Combine variants and constraints"], sections: S3("Auto layout basics", "Responsive components", "Real-world layouts", "auto layout") }, "PENDING_REVIEW");
+
+  // Rawnak bought the UI/UX course: section 1 done + 2 lessons of section 2, one lesson a day → 5-day streak (Figma 2.3)
+  const rawnak = await user("rawnak");
+  const e = await prisma.courseEnrollment.create({ data: { userId: rawnak.id, courseId: uiux.id, pricePaid: 1999, paymentRef: "MOCK-SEED01", enrolledAt: new Date(Date.now() - 7 * DAY), lastLessonId: personas.id } });
+  const doneLessons = uiux.lessons.slice(0, 7);
+  for (const [i, l] of doneLessons.entries()) {
+    await prisma.lessonProgress.create({ data: { enrollmentId: e.id, lessonId: l.id, completedAt: new Date(Date.now() - Math.max(0, 4 - Math.floor(i / 1.5)) * DAY - 3_600_000) } });
+  }
+  await prisma.lessonNote.create({ data: { userId: rawnak.id, lessonId: uiux.lessons[1].id, body: "UX = how it works and feels, UI = how it looks. Both start from the user's goal." } });
+
+  // other learners (so instructors see sales, and Lina has a finished course)
+  const lina = await user("learner");
+  const js = made["JavaScript Essentials"];
+  const le = await prisma.courseEnrollment.create({ data: { userId: lina.id, courseId: js.id, pricePaid: 1299, paymentRef: "MOCK-SEED02", enrolledAt: new Date(Date.now() - 20 * DAY) } });
+  await prisma.lessonProgress.createMany({ data: js.lessons.map((l, i) => ({ enrollmentId: le.id, lessonId: l.id, completedAt: new Date(Date.now() - (19 - i) * DAY) })) });
+  await prisma.courseEnrollment.create({ data: { userId: lina.id, courseId: uiux.id, pricePaid: 1999, paymentRef: "MOCK-SEED03" } });
+  const abdullah = await user("abdullah");
+  await prisma.courseEnrollment.create({ data: { userId: abdullah.id, courseId: js.id, pricePaid: 1299, paymentRef: "MOCK-SEED04" } });
+  await prisma.courseWishlist.create({ data: { userId: rawnak.id, courseId: made["Advanced Prototyping in Figma"].id } });
+
+  // Rawnak's own draft (Figma 2.4): 4 lessons ready + "2.2 Writing your first function" still needs its video
+  const draft = await prisma.videoCourse.create({ data: {
+    instructorId: rawnak.id, title: "Python for Beginners: Zero to Projects", subtitle: "Learn Python from scratch and build 5 real projects.",
+    description: "Learn Python from scratch and build 5 real projects.", category: "Programming", level: "BEGINNER", language: "Bangla + English",
+    priceBdt: 1499, thumbColor: "emerald", whatYouLearn: ["Write Python programs from scratch", "Use loops, functions and lists", "Build 5 small projects"],
+  } });
+  const ownVideo = (as: string) => copy("demo-lesson.mp4", "videos", as);
+  const s1 = await prisma.videoSection.create({ data: { courseId: draft.id, title: "Getting started with Python", order: 1 } });
+  const v1 = ownVideo("seed-py-1-1.mp4"), v2 = ownVideo("seed-py-1-2.mp4"), v3 = ownVideo("seed-py-2-1.mp4");
+  await prisma.videoLesson.create({ data: { sectionId: s1.id, order: 1, title: "Installing Python & VS Code", type: "VIDEO", durationMin: 8, isPreview: true, videoPath: v1.path, videoName: "installing-python.mp4", videoBytes: v1.bytes } });
+  await prisma.videoLesson.create({ data: { sectionId: s1.id, order: 2, title: "Variables & data types", type: "VIDEO", durationMin: 12, videoPath: v2.path, videoName: "variables.mp4", videoBytes: v2.bytes } });
+  const cheat = await prisma.videoLesson.create({ data: { sectionId: s1.id, order: 3, title: "Python syntax cheat sheet", type: "TEXT", durationMin: 5, body: "### Python syntax cheat sheet\n\n- `print()` shows output, `input()` reads it\n- Indentation (4 spaces) marks a block\n- `if / elif / else`, `for`, `while`\n- `def name(args):` defines a function" } });
+  const cs = copy("Python_Syntax_Cheat_Sheet.pdf", "resources", "seed-Python_Syntax_Cheat_Sheet.pdf");
+  await prisma.lessonResource.create({ data: { lessonId: cheat.id, name: "Python_Syntax_Cheat_Sheet.pdf", path: cs.path, bytes: cs.bytes } });
+  const s2 = await prisma.videoSection.create({ data: { courseId: draft.id, title: "Control flow & functions", order: 2 } });
+  await prisma.videoLesson.create({ data: { sectionId: s2.id, order: 1, title: "If/else and loops", type: "VIDEO", durationMin: 17, videoPath: v3.path, videoName: "if-else-loops.mp4", videoBytes: v3.bytes } });
+  await prisma.videoLesson.create({ data: { sectionId: s2.id, order: 2, title: "Writing your first function", type: "VIDEO", durationMin: 0 } });
 }
 
 main().then(() => prisma.$disconnect()).catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });
