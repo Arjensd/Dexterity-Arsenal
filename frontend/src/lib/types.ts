@@ -10,6 +10,7 @@ export interface PublicUser {
   skills: string[]; ratingAvg: number; ratingCount: number; isVerified: boolean;
 }
 export interface InstructorDetail extends PublicUser {
+  assessedSkills?: string[]; // [M4] skills with a passed Skill Assessment
   liveCourses: { id: string; title: string; coverColor: string; fromPrice: number | null }[];
 }
 
