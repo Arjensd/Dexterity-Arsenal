@@ -140,3 +140,33 @@ Run it after `./reset-data.sh`. If Postman asks for files, pick `backend/sample/
 | 36-38 | Upload the draft video, one more lesson, **API 2.9** submit | 200 / 201 / 200 | PENDING_REVIEW |
 | 39-42 | Edit while in review, learner → admin list, admin list, reject w/o note | **409** / **403** / 200 / **400** | Review flow rules |
 | 43-46 | Approve, found in marketplace, buy own course, my courses | 200 / 200 / **400** / 200 | Published + earnings |
+
+## [M4] Folder 8 - Module 3: Task Milestones & Work Submission (Abdullah)
+Run it after `./reset-data.sh`. If Postman asks for files, pick them from `backend/sample/task-work/` (`clinic-dashboard-v2.png`, `logo-refined.png`, `brand-guide.pdf`).
+
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-5 | Login Abdullah / Lina (client) / Lamia (freelancer) / Rawnak (outsider) / admin | 200 | Tokens saved |
+| 6-8 | My projects, filter, workspace | 200 | Roles, "what to do next", money totals |
+| 9-10 | Outsider / admin opens the project | **403** / 200 | Only the two parties (and admin) see it |
+| 11-14 | Client submits, locked milestone, no file/link, bad link | **403** / **409** / **400** / **422** | Submission rules |
+| 15-16 | Submit revision v2 with a file, submit again | 201 / **409** | Versioned submissions, one review at a time |
+| 17-18 | Download with `?token=` / outsider download | 200 / **403** | Files are private to the project |
+| 19-22 | Freelancer reviews, revision w/o feedback, approve, review twice | **403** / **400** / 200 / **409** | Approve releases BDT 14,000 and starts milestone 3 |
+| 23-27 | Suggest plan, freelancer plans, start empty, save plan, over budget | 200 / **403** / **422** / 201 / **422** | Plan must match the agreed amount |
+| 28-36 | Lower amount, start unbalanced, add, reorder, past deadline, start, start twice, extend deadline, delete started | 200 / **422** / 201 / 200 / **400** / 200 / **409** / 200 / **409** | Plan editing rules |
+| 37-42 | Brand project: revision → resubmit → approve → final files → approve | 200 / 201 | Project completed, BDT 12,000 released, escrow 0 |
+| 43-44 | Add after completion, notification | **409** / 200 | Locked after completion, both sides notified |
+
+## [M4] Folder 9 - Skill Assessment Quiz (Abdullah)
+Run it after `./reset-data.sh` **without** an `OPENAI_API_KEY` (with a key, skills like Next.js get AI-generated quizzes instead of 404). Postman can't see the right answers, so the submit test accepts a pass or a fail and the next request checks the matching rule.
+
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-3 | Logins, overview without login | 200 / **401** | Auth required |
+| 4 | My skills | 200 | Rules, React.js passed (badge), Node.js failed (cooldown), Next.js not available |
+| 5-7 | Start passed skill (alias `react`), skill in cooldown, skill without a bank | **409** / **429** / **404** | Start rules |
+| 8-10 | Start SQL (alias `PostgreSQL`), start again, start another | 201 / 200 / **409** | Answers hidden, 5-minute timer, resume, one quiz at a time |
+| 11-13 | Other user's attempt, open running attempt, wrong answer count | **404** / 200 / **422** | Privacy, still no answers |
+| 14-16 | Submit, submit twice, retake | 200 / **409** / **409 or 429** | Server scoring, answers + explanations after submit |
+| 17-20 | History, public badges, instructor profile | 200 | Badges on Jubair's profile (React, JavaScript, Node.js – not HTML) |
