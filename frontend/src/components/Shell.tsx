@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText, Sparkles, BookOpen } from "lucide-react";
+import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText, Sparkles, BookOpen,  BarChart3 } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, Badge, Button, cx } from "./ui";
 import { useAuth } from "@/lib/auth";
@@ -23,6 +23,7 @@ const NAV = [
 const INSTRUCTOR_NAV = [
   { href: "/instructor/availability", label: "My Availability", icon: CalendarPlus },
   { href: "/instructor/courses", label: "My Live Courses", icon: GraduationCap },
+  { href: "/instructor/analytics", label: "Analytics", icon: BarChart3 }
 ];
 
 function useOutside(close: () => void) {
