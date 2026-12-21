@@ -13,7 +13,7 @@ export const aiMode = () => (process.env.OPENAI_API_KEY ? "openai" : "offline");
 const MODEL = () => process.env.OPENAI_MODEL || "gpt-4o-mini";
 export const OFFLINE_MODEL = "dexter-offline";
 
-async function openai(messages: { role: string; content: string }[], json = false): Promise<string> {
+export async function openai(messages: { role: string; content: string }[], json = false): Promise<string> {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
@@ -308,3 +308,14 @@ function normalise(o: Outline): Outline {
 }
 
 export const countLessons = (modules: OutlineModule[]) => modules.reduce((n, m) => n + m.lessons.length, 0);
+
+/** [M4] Module 1 – Skill Assessment: OpenAI writes questions for a skill that has no built-in bank */
+export async function generateAssessment(skill: string, n = 5) {
+  const prompt = `Write ${n} multiple-choice questions that test practical knowledge of "${skill}" for a freelancer/instructor profile. ` +
+    `Return JSON {"questions":[{"q":"...","options":["...","...","...","..."],"answer":0,"why":"one short sentence"}]} with exactly 4 options each, ` +
+    `answer = index of the correct option, mixed positions, no trick questions.`;
+  const raw = JSON.parse(await openai([{ role: "user", content: prompt }], true)) as { questions?: { q: string; options: string[]; answer: number; why: string }[] };
+  const qs = (raw.questions ?? []).filter((q) => q.q && Array.isArray(q.options) && q.options.length >= 3 && q.answer >= 0 && q.answer < q.options.length).slice(0, n);
+  if (qs.length < n) throw new Error("OpenAI returned too few questions");
+  return qs;
+}

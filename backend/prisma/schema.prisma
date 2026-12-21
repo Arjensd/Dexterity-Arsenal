@@ -1,9 +1,13 @@
-﻿// Dexterity Arsenal - Prisma schema
+// Dexterity Arsenal - Prisma schema
 // [M2] Member 2 (Md. Jubair Hossain): Module 1 / Feature 2 (Session Scheduling & Calendar Integration)
 //                                     Module 2 / Feature 2 (Live Course Subscription Model)
 // [M1] Member 1 (Amed Rawnak Ishrak Bhuban): Module 1 / Feature 1 (Skill Exchange & Partner Matching)
-// [M4] Member 4 (Md. Abdullah): Module 1 / Feature 4 (AI-Powered Skill Assessment & Resume Parsing)
-//                               Module 2 / Feature 4 (AI-Powered Learning Assistant), Module 2 / Feature 1 (Course Creation & Marketplace)
+//                                            Module 2 / Feature 1 (Course Creation & Marketplace)
+//                                            Module 3 / Feature 1 (Task-Based Hiring Marketplace: the Task model)
+// [M3] Member 3 (Farhan Ahmed): Review & Rating system (Review model)
+// [M4] Member 4 (Md. Abdullah): Module 1 / Feature 4 (AI-Powered Skill Assessment & Resume Parsing + Skill Assessment Quiz)
+//                               Module 2 / Feature 4 (AI-Powered Learning Assistant)
+//                               Module 3 / Feature 4 (Task Milestone & Work Submission Management)
 
 generator client {
   provider = "prisma-client"
@@ -14,7 +18,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Enums â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────── Enums ─────────────────────────
 
 enum Role {
   LEARNER
@@ -59,7 +63,7 @@ enum CourseStatus {
   PUBLISHED
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Users â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ───────────────────────── Users ─────────────────────────
 // (Auth / profile belongs to the "Common Workflows"; kept minimal here so
 //  that my two features can run on their own. Teammates extend this model.)
 
@@ -107,17 +111,26 @@ model User {
   verificationStatus   VerificationStatus    @default(NOT_SUBMITTED)
   resumes              Resume[]
   verificationRequests VerificationRequest[]
+  skillAssessments     SkillAssessment[] // [M4] Skill Assessment Quiz
 
-  // [M4] Module 2 â€“ AI Learning Assistant
+  // [M4] Module 2 – AI Learning Assistant
   tutorConversations TutorConversation[]
   courseOutlines     CourseOutline[]
 
-  // [M1] Module 2 â€“ Course Creation & Marketplace
+  // [M1] Module 2 – Course Creation & Marketplace
   videoCourses      VideoCourse[]
   courseEnrollments CourseEnrollment[]
   lessonNotes       LessonNote[]
   videoQuestions    VideoCourseQuestion[]
   courseWishlist    CourseWishlist[]
+
+  // [M1] Module 3 – Task-Based Hiring Marketplace (tasks I posted as a client / tasks I was hired for)
+  tasksPosted Task[] @relation("taskClient")
+  tasksHired  Task[] @relation("taskFreelancer")
+
+  // [M4] Module 3 – Task Milestone & Work Submission Management
+  milestoneSubmissions MilestoneSubmission[]
+  taskActivities       TaskActivity[]
 }
 
 model Notification {
@@ -133,7 +146,7 @@ model Notification {
   @@index([userId, read])
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Module 1 / Feature 2: Sessions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────── Module 1 / Feature 2: Sessions ───────────────
 
 model AvailabilitySlot {
   id            String        @id @default(uuid())
@@ -174,7 +187,7 @@ model SessionBooking {
   @@index([learnerId, status])
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Module 2 / Feature 2: Live Course Subscriptions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────── Module 2 / Feature 2: Live Course Subscriptions ───────────
 
 model LiveCourse {
   id           String       @id @default(uuid())
@@ -195,7 +208,7 @@ model LiveCourse {
   resources     CourseResource[]
   questions     CourseQuestion[]
 
-  // [M4] Module 2 â€“ AI tutor chats about this course / the AI outline this course was created from
+  // [M4] Module 2 – AI tutor chats about this course / the AI outline this course was created from
   tutorConversations TutorConversation[]
   outlines           CourseOutline[]
 
@@ -284,7 +297,7 @@ model CourseQuestion {
   @@index([courseId, isPriority])
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ [M1] Module 1 / Feature 1: Skill Exchange & Partner Matching â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────── [M1] Module 1 / Feature 1: Skill Exchange & Partner Matching ───────────
 
 enum SkillType {
   TEACH
@@ -385,7 +398,7 @@ model PartnerReview {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ [M4] Module 1 / Feature 4: AI Skill Assessment & Resume Parsing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────── [M4] Module 1 / Feature 4: AI Skill Assessment & Resume Parsing ───────────
 
 enum ResumeStatus {
   UPLOADED
@@ -439,7 +452,35 @@ model VerificationRequest {
   @@index([userId, status])
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ [M4] Module 2 / Feature 4: AI-Powered Learning Assistant â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// [M4] Module 1 / Feature 4 (part 2): Skill Assessment Quiz – a timed 5-question quiz per skill;
+// passing (4/5) gives the skill a "✓ Assessed" badge on the instructor's public profile.
+enum AssessmentStatus {
+  IN_PROGRESS
+  PASSED
+  FAILED
+  EXPIRED
+}
+
+model SkillAssessment {
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill       String // label shown to people, e.g. "React.js"
+  skillKey    String // normalised key, e.g. "react"
+  source      String           @default("bank") // "bank" (built-in) or "openai"
+  questions   Json // [{ q, options, answer, why }] – answers never leave the server before submit
+  answers     Json?
+  score       Int?
+  total       Int
+  status      AssessmentStatus @default(IN_PROGRESS)
+  startedAt   DateTime         @default(now())
+  expiresAt   DateTime
+  submittedAt DateTime?
+
+  @@index([userId, skillKey])
+}
+
+// ─────────── [M4] Module 2 / Feature 4: AI-Powered Learning Assistant ───────────
 
 enum OutlineStatus {
   DRAFT
@@ -505,12 +546,12 @@ model CourseOutline {
 }
 
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// [M1] Member 1 â€“ Amed Rawnak Ishrak Bhuban (22299140)
-// MODULE 2 / FEATURE 1 â€“ Course Creation & Marketplace
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
+// MODULE 2 / FEATURE 1 – Course Creation & Marketplace
 // Self-paced video / text courses (different from Member 2's subscription-based LiveCourse):
 // instructors build sections + lessons and submit for admin review; learners buy once and track progress.
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 enum VideoCourseStatus {
   DRAFT
   PENDING_REVIEW
@@ -680,3 +721,137 @@ model Review {
   @@index([courseId])
 }
 
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
+// MODULE 3 / FEATURE 1 – Task-Based Hiring Marketplace: the task a client posts.
+// Once a freelancer is hired (hiredUserId + agreedAmountBdt) the task becomes a project
+// that is split into milestones by Member 4's feature below.
+// ─────────────────────────────────────────────────────────────────────────────
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Task {
+  id              String     @id @default(uuid())
+  clientId        String
+  client          User       @relation("taskClient", fields: [clientId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  category        String
+  skills          String[]
+  budgetBdt       Int
+  deadline        DateTime
+  status          TaskStatus @default(OPEN)
+  hiredUserId     String?
+  hiredUser       User?      @relation("taskFreelancer", fields: [hiredUserId], references: [id], onDelete: SetNull)
+  agreedAmountBdt Int?
+  hiredAt         DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  // [M4] Module 3 – milestone plan of the hired project
+  planStatus MilestonePlanStatus @default(DRAFT)
+  planLockedAt DateTime?
+  milestones TaskMilestone[]
+  activities TaskActivity[]
+
+  @@index([status, category])
+  @@index([clientId])
+  @@index([hiredUserId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M4] Member 4 – Md. Abdullah (22299119)
+// MODULE 3 / FEATURE 4 – Task Milestone & Work Submission Management
+// The client splits a hired project into milestones (deadline, deliverables, amount).
+// The freelancer submits work for the active milestone; the client approves it (payment released)
+// or asks for a revision. Milestones run one after another.
+// ─────────────────────────────────────────────────────────────────────────────
+enum MilestonePlanStatus {
+  DRAFT // client is still planning
+  ACTIVE // work started: milestones run in order
+}
+
+enum MilestoneStatus {
+  PENDING // waiting for the previous milestone
+  IN_PROGRESS
+  SUBMITTED
+  REVISION_REQUESTED
+  APPROVED
+}
+
+enum SubmissionStatus {
+  PENDING_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+}
+
+model TaskMilestone {
+  id           String                @id @default(uuid())
+  taskId       String
+  task         Task                  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  order        Int
+  title        String
+  description  String?
+  deliverables String[]
+  amountBdt    Int
+  dueDate      DateTime
+  status       MilestoneStatus       @default(PENDING)
+  startedAt    DateTime?
+  approvedAt   DateTime?
+  releasedBdt  Int                   @default(0) // mock escrow release when approved
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  submissions  MilestoneSubmission[]
+
+  @@index([taskId, order])
+}
+
+model MilestoneSubmission {
+  id           String           @id @default(uuid())
+  milestoneId  String
+  milestone    TaskMilestone    @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  freelancerId String
+  freelancer   User             @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  version      Int
+  message      String
+  links        String[]
+  status       SubmissionStatus @default(PENDING_REVIEW)
+  feedback     String?
+  reviewedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  files        SubmissionFile[]
+
+  @@unique([milestoneId, version])
+}
+
+model SubmissionFile {
+  id           String              @id @default(uuid())
+  submissionId String
+  submission   MilestoneSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  name         String
+  path         String
+  bytes        Int
+  mime         String
+}
+
+/// Timeline of everything that happened in a hired project (shown as the activity feed)
+model TaskActivity {
+  id          String   @id @default(uuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId     String?
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  milestoneId String?
+  type        String // PLAN_CREATED, MILESTONE_ADDED, WORK_STARTED, SUBMITTED, REVISION_REQUESTED, APPROVED, DEADLINE_EXTENDED, COMPLETED ...
+  message     String
+  createdAt   DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}

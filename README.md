@@ -126,6 +126,21 @@ Re-run `npm run seed` at any time to reset all demo data.
 | Answers are personalised to the learner's course and progress | Each chat is tied to a live course; progress ("Lesson 3 of 8") comes from Member 2's `LiveClass` dates + the learner's subscription. The learning-guidance panel gives a quiz, takeaways and "recommended next" (next live class, PRO resource, an instructor's open slot) |
 | AI helps instructors generate course outlines | `POST /course-outlines/generate` (topic, level, modules, weeks, formats, goals, profile skills from the [M4] resume profile) → `CourseOutline`; refine with AI, edit/reorder by hand, then **Save as live course** creates a DRAFT `LiveCourse` in Member 2's My Live Courses |
 
+### [M4] Module 1 / Feature 4 (part 2) - Skill Assessment Quiz
+| What | How it is implemented |
+|---|---|
+| Assess the skills on a profile | `GET /skill-assessments` lists the profile skills (parsed resume) + Skill Exchange teach skills; `POST /skill-assessments/start` draws 5 random questions from the built-in bank (`services/skillBank.ts`, 9 skills) or asks OpenAI for skills without a bank |
+| Fair, timed quiz | 5 minutes, checked on the server (answers never sent before submit), pass mark 4/5, one quiz at a time, 24 h cooldown after a fail or timeout (429), expired attempts can't be submitted (409) |
+| Badge | A passed skill shows **✓ Assessed** on the public instructor profile (`GET /instructors/:id` → `assessedSkills`) and in the admin's pending-instructor list |
+
+### [M4] Module 3 / Feature 4 - Task Milestone & Work Submission Management
+| Requirement | How it is implemented |
+|---|---|
+| Clients divide hired projects into milestones with deadlines and deliverables | `TaskMilestone` (title, deliverables, amount, deadline) on a hired `Task` ([M1] Module 3). The client plans them by hand or with **Suggest a plan**; they must add up to the agreed amount before **Lock plan & start work** |
+| Service providers submit completed work for each milestone | `POST /task-work/milestones/:id/submissions` (message + links + up to 5 files via multer); each submission is a numbered version (`MilestoneSubmission`, `SubmissionFile`) |
+| Clients review submissions, request revisions and approve | `POST /task-work/submissions/:id/review` → `APPROVE` (milestone approved, its amount released from the mock escrow) or `REQUEST_REVISION` (feedback required) |
+| Approve before proceeding to the next milestone | Only one milestone is active at a time; approving it starts the next one, approving the last completes the project. Every step is logged (`TaskActivity`) and notifies the other person |
+
 ### Things I added so your two features can run on their own
 Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **instructor verification** by admin (only verified instructors are searchable), and **notifications**. Your teammates will replace/extend these with the full versions of the "common workflows"; the tables are intentionally small.
 
@@ -147,7 +162,7 @@ Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **
 
 ## 4. Connecting the features with Postman - full walkthrough
 See **`backend/postman/POSTMAN-GUIDE.md`** (step by step, with the expected result of every request).
-Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant, folder 7 = [M1] Module 2 Course Creation & Marketplace (uses `backend/sample/course/*.mp4`) (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
+Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant, folder 7 = [M1] Module 2 Course Creation & Marketplace (uses `backend/sample/course/*.mp4`), folder 8 = [M4] Module 3 Task Milestones (uses `backend/sample/task-work/*`), folder 9 = [M4] Skill Assessment Quiz (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
 
 ---
 
@@ -193,6 +208,15 @@ Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json
 | **[M1]** POST `/courses/:id/sections` · PATCH/DELETE `/courses/sections/:id` · POST `/courses/sections/:id/lessons` (form-data `file`) | instructor | Curriculum + lesson upload |
 | **[M1]** PATCH/DELETE `/courses/lessons/:id` · POST `/courses/lessons/:id/video` · POST `/courses/lessons/:id/resources` · DELETE `/courses/resources/:id` | instructor | Edit / reorder lessons, upload video & resources |
 | **[M1]** POST `/courses/:id/submit` · GET `/courses/admin/pending` · POST `/courses/admin/:id/review` | instructor / admin | Submit for review, approve / reject |
+| **[M4]** GET `/skill-assessments` · POST `/skill-assessments/start` `{skill}` | any | My skills + status / start (or resume) a quiz |
+| **[M4]** GET `/skill-assessments/:id` · POST `/skill-assessments/:id/submit` `{answers}` | owner | Running quiz (no answers) or result / submit |
+| **[M4]** GET `/skill-assessments/badges/:userId` | public | Skills a user has passed |
+| **[M4]** GET `/task-work` (`?role=client\|freelancer`) · GET `/task-work/:taskId` | client / freelancer / admin | My hired projects; project workspace (milestones, submissions, money, activity) |
+| **[M4]** POST `/task-work/:taskId/suggest-plan` · POST `/task-work/:taskId/milestones` · POST `.../milestones/bulk` · POST `/task-work/:taskId/start` | client | Plan milestones, start work |
+| **[M4]** PATCH/DELETE `/task-work/milestones/:id` (`{move}` to reorder, `{dueDate}` to extend) | client | Edit, reorder, extend or delete a milestone |
+| **[M4]** POST `/task-work/milestones/:id/submissions` (form-data `files`, `message`, `links`) | freelancer | Submit work / a revision |
+| **[M4]** POST `/task-work/submissions/:id/review` (`APPROVE` \| `REQUEST_REVISION`) | client | Approve (release payment) or ask for changes |
+| **[M4]** GET `/task-work/files/:id/download?token=` | client / freelancer / admin | Download a submitted file |
 | **[M4]** GET `/ai-tutor/mode` | public | `openai` or `offline` |
 | **[M4]** GET `/ai-tutor/contexts` | any | Courses to ask about (subscribed first, with progress) |
 | **[M4]** GET/POST `/ai-tutor/conversations` · GET/DELETE `/ai-tutor/conversations/:id` | owner | Chat history / new chat for a course |

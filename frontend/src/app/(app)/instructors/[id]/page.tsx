@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, CheckCheck, MapPin, Users, Video } from "lucide-react";
@@ -9,6 +9,7 @@ import type { InstructorDetail, Slot } from "@/lib/types";
 import { Avatar, Badge, Button, Card, cx, EmptyState, Rating, Skeleton, SkillBadge, useToast } from "@/components/ui";
 import { Calendar } from "@/components/Calendar";
 import { ReviewSection } from "@/components/ReviewSection";
+import { BadgeCheck } from "lucide-react"; // [M4]
 
 type ModeFilter = "ALL" | "ONLINE" | "OFFLINE";
 
@@ -82,7 +83,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
   return (
     <div className="min-w-0">
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[1fr_260px]">
-        {/* â”€â”€ profile header â”€â”€ */}
+        {/* ── profile header ── */}
         <div className="min-w-0">
         {instructor ? (
           <div className="flex flex-wrap items-center gap-6">
@@ -98,13 +99,19 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
         {instructor?.bio && <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-sub">{instructor.bio}</p>}
         </div>
 
-        {/* â”€â”€ skills (right of header, with divider - as in the design) â”€â”€ */}
+        {/* ── skills (right of header, with divider - as in the design) ── */}
         <aside className="lg:border-l lg:border-ink-100 lg:pl-8">
-          <div className="space-y-3.5">{instructor?.skills.map((s) => <SkillBadge key={s} name={s} />)}</div>
+          <div className="space-y-3.5">{instructor?.skills.map((s) => (
+            <div key={s} className="flex items-center gap-2">
+              <SkillBadge name={s} />
+              {/* [M4] Skill Assessment badge */}
+              {instructor.assessedSkills?.includes(s) && <span className="flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-bold text-[#15803d]" title="Passed the Dexterity skill assessment"><BadgeCheck className="h-3.5 w-3.5" /> Assessed</span>}
+            </div>
+          ))}</div>
         </aside>
       </div>
 
-        {/* â”€â”€ booking widget â”€â”€ */}
+        {/* ── booking widget ── */}
         <div className="mt-8">
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[340px_1fr]">
           <div>
@@ -158,7 +165,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
                       <div className="pop-in mt-5 rounded-3xl bg-primary-soft/70 p-4 text-sm">
                         <div className="font-bold text-ink-900">{picked.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-sub">
-                          {picked.format === "GROUP" ? <Badge tone="info"><Users className="mr-0.5 h-3 w-3" /> Group Â· {picked.spotsLeft} of {picked.capacity} spots left</Badge> : <Badge tone="success">1-on-1</Badge>}
+                          {picked.format === "GROUP" ? <Badge tone="info"><Users className="mr-0.5 h-3 w-3" /> Group · {picked.spotsLeft} of {picked.capacity} spots left</Badge> : <Badge tone="success">1-on-1</Badge>}
                           {picked.mode === "OFFLINE" && picked.address && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{picked.address}</span>}
                           {picked.mode === "ONLINE" && <span>Meet link is shared after booking</span>}
                         </div>
@@ -185,7 +192,7 @@ export default function InstructorBookingPage({ params }: { params: Promise<{ id
                         <div className="font-bold text-[#15803d]">You&apos;re booked for {fmtDateLong(confirmed.startsAt)}, {fmtRange(confirmed.startsAt, confirmed.endsAt)}.</div>
                         {confirmed.meetLink && <a href={confirmed.meetLink} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-primary underline">{confirmed.meetLink}</a>}
                         {confirmed.address && <div className="mt-1 text-ink-700">Location: {confirmed.address}</div>}
-                        <div className="mt-2"><Link href="/sessions" className="font-bold text-primary">View my sessions â†’</Link></div>
+                        <div className="mt-2"><Link href="/sessions" className="font-bold text-primary">View my sessions →</Link></div>
                       </div>
                     )}
                   </div>

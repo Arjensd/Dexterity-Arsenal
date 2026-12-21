@@ -19,6 +19,8 @@ async function main() {
   await prisma.$transaction([
     // [M1] + [M4] tables first (they reference users)
     prisma.tutorMessage.deleteMany(), prisma.tutorConversation.deleteMany(), prisma.courseOutline.deleteMany(), // [M4] Module 2
+    prisma.skillAssessment.deleteMany(), // [M4] Skill Assessment Quiz
+    prisma.taskActivity.deleteMany(), prisma.submissionFile.deleteMany(), prisma.milestoneSubmission.deleteMany(), prisma.taskMilestone.deleteMany(), prisma.task.deleteMany(), // [M4]/[M1] Module 3
     prisma.courseWishlist.deleteMany(), prisma.videoCourseQuestion.deleteMany(), prisma.lessonNote.deleteMany(), prisma.lessonProgress.deleteMany(), // [M1] Module 2
     prisma.courseEnrollment.deleteMany(), prisma.lessonResource.deleteMany(), prisma.videoLesson.deleteMany(), prisma.videoSection.deleteMany(), prisma.videoCourse.deleteMany(),
     prisma.verificationRequest.deleteMany(), prisma.resume.deleteMany(), prisma.partnerReview.deleteMany(),
@@ -156,11 +158,13 @@ async function main() {
   await seedSkillExchangeAndResumes(mk, { jubair, nusrat, tanvir, learner });
   await seedAiAssistant(fullstack.id, jubair.id); // [M4] Module 2
   await seedCourseMarketplace(); // [M1] Module 2
+  await seedTaskMilestones(); // [M4] Module 3
+  await seedSkillAssessments(); // [M4] Module 1 – Skill Assessment Quiz
 
   console.log("Seeded. Accounts (password: " + PASSWORD + "):");
   console.log("  admin@dexterity.test | learner@dexterity.test | learner2@dexterity.test");
   console.log("  jubair@dexterity.test | nusrat@dexterity.test | tanvir@dexterity.test | pending@dexterity.test");
-  console.log("  [M1] rawnak@dexterity.test (Skill Exchange + Course Marketplace demo) | [M4] abdullah@dexterity.test (Resume Parser + AI Tutor demo)");
+  console.log("  [M1] rawnak@dexterity.test (Skill Exchange + Course Marketplace demo) | [M4] abdullah@dexterity.test (Resume Parser + Skill Assessment + AI Tutor + Task Milestones demo)");
   void learner; void learner2;
 }
 
@@ -436,6 +440,122 @@ async function seedCourseMarketplace() {
   const s2 = await prisma.videoSection.create({ data: { courseId: draft.id, title: "Control flow & functions", order: 2 } });
   await prisma.videoLesson.create({ data: { sectionId: s2.id, order: 1, title: "If/else and loops", type: "VIDEO", durationMin: 17, videoPath: v3.path, videoName: "if-else-loops.mp4", videoBytes: v3.bytes } });
   await prisma.videoLesson.create({ data: { sectionId: s2.id, order: 2, title: "Writing your first function", type: "VIDEO", durationMin: 0 } });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M4] Member 4 – Module 3 / Feature 4: Task Milestone & Work Submission demo data
+// (the hired tasks themselves belong to [M1] Module 3 – Task-Based Hiring Marketplace)
+// ─────────────────────────────────────────────────────────────────────────────
+async function seedTaskMilestones() {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const user = (h: string) => prisma.user.findUniqueOrThrow({ where: { email: `${h}@dexterity.test` } });
+  const [abdullah, lina, lamia, arif, jubair] = await Promise.all(["abdullah", "learner", "lamia", "arif", "jubair"].map(user));
+  const dir = path.join(process.cwd(), "uploads", "task-work");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = (name: string, mime: string) => {
+    const to = path.join(dir, `seed-${name}`);
+    fs.copyFileSync(path.join(process.cwd(), "sample", "task-work", name), to);
+    return { name, path: to, bytes: fs.statSync(to).size, mime };
+  };
+  const at = (days: number, hour = 11) => { const d = new Date(Date.now() + days * DAY); d.setHours(hour, 0, 0, 0); return d; };
+  const act = (taskId: string, actorId: string | null, type: string, message: string, createdAt: Date, milestoneId?: string) =>
+    prisma.taskActivity.create({ data: { taskId, actorId, type, message, createdAt, milestoneId } });
+
+  // 1) Abdullah is the FREELANCER – milestone 2 came back with a revision request (demo: he submits v2)
+  const clinic = await prisma.task.create({ data: {
+    clientId: lina.id, hiredUserId: abdullah.id, title: "Next.js booking dashboard for a dental clinic",
+    description: "SmileCare Dental needs a web dashboard where reception staff can see the appointment calendar, add bookings and track no-shows. Next.js + PostgreSQL, deployed on Vercel.",
+    category: "Programming", skills: ["Next.js", "React", "PostgreSQL", "Prisma"], budgetBdt: 45000, agreedAmountBdt: 40000,
+    deadline: at(24), status: "IN_PROGRESS", hiredAt: at(-12), planStatus: "ACTIVE", planLockedAt: at(-11), createdAt: at(-16),
+  } });
+  const c1 = await prisma.taskMilestone.create({ data: { taskId: clinic.id, order: 1, title: "Wireframes & project setup", description: "Agree on the screens before any code is written.", deliverables: ["Wireframes for dashboard, calendar and booking form", "Repository with Next.js + Prisma setup"], amountBdt: 6000, dueDate: at(-8), status: "APPROVED", startedAt: at(-11), approvedAt: at(-8), releasedBdt: 6000 } });
+  await prisma.milestoneSubmission.create({ data: { milestoneId: c1.id, freelancerId: abdullah.id, version: 1, message: "Wireframes for the 3 main screens are in the PDF. The repo is set up with Next.js 15, Prisma and a seeded database.", links: ["https://github.com/abdullah-dev/smilecare-dashboard"], status: "APPROVED", feedback: "Looks great, go ahead!", reviewedAt: at(-8), createdAt: at(-9), files: { create: [file("clinic-wireframes.pdf", "application/pdf")] } } });
+  const c2 = await prisma.taskMilestone.create({ data: { taskId: clinic.id, order: 2, title: "Frontend pages", description: "Dashboard, appointment calendar and booking form, responsive.", deliverables: ["Dashboard with today's numbers", "Monthly appointment calendar", "Booking form with validation", "Preview deployment link"], amountBdt: 14000, dueDate: at(3, 18), status: "REVISION_REQUESTED", startedAt: at(-8) } });
+  await prisma.milestoneSubmission.create({ data: { milestoneId: c2.id, freelancerId: abdullah.id, version: 1, message: "All three pages are done and deployed to a preview link. Screenshot of the calendar attached.", links: ["https://smilecare-preview.vercel.app"], status: "REVISION_REQUESTED", feedback: "Nice work! Two changes please: our week starts on Saturday, and the buttons should use our teal brand colour (#0D9488) instead of purple.", reviewedAt: at(-1, 15), createdAt: at(-2, 20), files: { create: [file("clinic-dashboard-v1.png", "image/png")] } } });
+  const c3 = await prisma.taskMilestone.create({ data: { taskId: clinic.id, order: 3, title: "Backend & integration", deliverables: ["Appointments API with Prisma", "Pages connected to the API", "Login for reception staff"], amountBdt: 12000, dueDate: at(13, 18) } });
+  await prisma.taskMilestone.create({ data: { taskId: clinic.id, order: 4, title: "Testing & handover", deliverables: ["Fixes from the clinic's testing", "Source code + handover guide"], amountBdt: 8000, dueDate: at(22, 18) } });
+  await act(clinic.id, lina.id, "HIRED", "Hired Md. Abdullah for BDT 40,000", at(-12));
+  await act(clinic.id, lina.id, "PLAN_CREATED", "Planned 4 milestones (BDT 40,000)", at(-11, 10));
+  await act(clinic.id, lina.id, "WORK_STARTED", 'Plan locked with 4 milestones · milestone 1 "Wireframes & project setup" started', at(-11, 10), c1.id);
+  await act(clinic.id, abdullah.id, "SUBMITTED", "Submitted work for milestone 1: Wireframes & project setup · 1 file", at(-9), c1.id);
+  await act(clinic.id, lina.id, "APPROVED", 'Approved "Wireframes & project setup" · BDT 6,000 released', at(-8), c1.id);
+  await act(clinic.id, null, "MILESTONE_STARTED", 'Milestone 2 "Frontend pages" started', at(-8), c2.id);
+  await act(clinic.id, abdullah.id, "SUBMITTED", "Submitted work for milestone 2: Frontend pages · 1 file", at(-2, 20), c2.id);
+  await act(clinic.id, lina.id, "REVISION_REQUESTED", 'Asked for changes on v1 of "Frontend pages"', at(-1, 15), c2.id);
+  void c3;
+
+  // 2) Abdullah is the CLIENT – milestone 2 is waiting for his review (demo: approve → BDT 4,800 released)
+  const brand = await prisma.task.create({ data: {
+    clientId: abdullah.id, hiredUserId: lamia.id, title: "Logo & brand kit for Dexterity Study Circle",
+    description: "A simple, friendly logo and a one-page brand guide for our university study group (social media + posters).",
+    category: "Design", skills: ["Logo design", "Figma", "Branding"], budgetBdt: 15000, agreedAmountBdt: 12000,
+    deadline: at(12), status: "IN_PROGRESS", hiredAt: at(-9), planStatus: "ACTIVE", planLockedAt: at(-9), createdAt: at(-13),
+  } });
+  const b1 = await prisma.taskMilestone.create({ data: { taskId: brand.id, order: 1, title: "Research & first concepts", deliverables: ["Mood board", "2–3 first logo concepts"], amountBdt: 3600, dueDate: at(-5, 18), status: "APPROVED", startedAt: at(-9), approvedAt: at(-5), releasedBdt: 3600 } });
+  await prisma.milestoneSubmission.create({ data: { milestoneId: b1.id, freelancerId: lamia.id, version: 1, message: "Here are three first directions with a short mood board. My favourite is the circle mark.", links: ["https://www.figma.com/file/brand-study-circle"], status: "APPROVED", feedback: "Let's go with the circle mark (A) and try a blue version too.", reviewedAt: at(-5), createdAt: at(-6) } });
+  const b2 = await prisma.taskMilestone.create({ data: { taskId: brand.id, order: 2, title: "Refined design", description: "Refine the chosen circle mark in two colourways.", deliverables: ["Chosen concept refined with feedback", "Colour and typeface choices"], amountBdt: 4800, dueDate: at(2, 18), status: "SUBMITTED", startedAt: at(-5) } });
+  await prisma.milestoneSubmission.create({ data: { milestoneId: b2.id, freelancerId: lamia.id, version: 1, message: "Refined the circle mark in violet and sky blue, and wrote down the colours and type in a one-page guide. Let me know which colourway you prefer!", links: [], createdAt: at(-1, 19), files: { create: [file("logo-refined.png", "image/png"), file("brand-guide.pdf", "application/pdf")] } } });
+  await prisma.taskMilestone.create({ data: { taskId: brand.id, order: 3, title: "Final files", deliverables: ["Final logo files (PNG, SVG, PDF)", "Social media profile & cover images"], amountBdt: 3600, dueDate: at(10, 18) } });
+  await act(brand.id, abdullah.id, "HIRED", "Hired Lamia Akter for BDT 12,000", at(-9, 9));
+  await act(brand.id, abdullah.id, "WORK_STARTED", 'Plan locked with 3 milestones · milestone 1 "Research & first concepts" started', at(-9, 10), b1.id);
+  await act(brand.id, lamia.id, "SUBMITTED", "Submitted work for milestone 1: Research & first concepts", at(-6), b1.id);
+  await act(brand.id, abdullah.id, "APPROVED", 'Approved "Research & first concepts" · BDT 3,600 released', at(-5), b1.id);
+  await act(brand.id, lamia.id, "SUBMITTED", "Submitted work for milestone 2: Refined design · 2 files", at(-1, 19), b2.id);
+
+  // 3) Abdullah is the CLIENT – just hired, no plan yet (demo: "Suggest a plan" → edit → Start work)
+  const blog = await prisma.task.create({ data: {
+    clientId: abdullah.id, hiredUserId: arif.id, title: "10 blog posts about effective study habits",
+    description: "Ten 800-word blog posts for students: spaced repetition, Pomodoro, active recall, sleep, exam planning… Friendly tone, simple English, SEO titles.",
+    category: "Writing", skills: ["Content writing", "SEO", "Education"], budgetBdt: 10000, agreedAmountBdt: 8000,
+    deadline: at(21), status: "IN_PROGRESS", hiredAt: at(-1), planStatus: "DRAFT", createdAt: at(-4),
+  } });
+  await act(blog.id, abdullah.id, "HIRED", "Hired Arif Chowdhury for BDT 8,000", at(-1));
+
+  // 4) Abdullah was the FREELANCER on a finished project (history)
+  const fix = await prisma.task.create({ data: {
+    clientId: jubair.id, hiredUserId: abdullah.id, title: "Fix Prisma migrations & seed script",
+    description: "Our Prisma migrations fail on a fresh database and the seed script is slow. Fix both and document the steps.",
+    category: "Programming", skills: ["Prisma", "PostgreSQL", "TypeScript"], budgetBdt: 6000, agreedAmountBdt: 5000,
+    deadline: at(-18), status: "COMPLETED", hiredAt: at(-30), completedAt: at(-20), planStatus: "ACTIVE", planLockedAt: at(-30), createdAt: at(-33),
+  } });
+  for (const [i, [title, amount, due]] of ([["Fix the migrations", 3000, -25], ["Faster seed script + README", 2000, -20]] as [string, number, number][]).entries()) {
+    const m = await prisma.taskMilestone.create({ data: { taskId: fix.id, order: i + 1, title, deliverables: [title], amountBdt: amount, dueDate: at(due + 1, 18), status: "APPROVED", startedAt: at(due - 4), approvedAt: at(due), releasedBdt: amount } });
+    await prisma.milestoneSubmission.create({ data: { milestoneId: m.id, freelancerId: abdullah.id, version: 1, message: `${title}: done, see the pull request.`, links: ["https://github.com/Arjensd/Dexterity-Arsenal/pulls"], status: "APPROVED", reviewedAt: at(due), createdAt: at(due - 1) } });
+  }
+  await act(fix.id, null, "COMPLETED", "Project completed · BDT 5,000 paid in total", at(-20));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M4] Member 4 – Module 1 / Feature 4 (part 2): Skill Assessment Quiz demo data
+// ─────────────────────────────────────────────────────────────────────────────
+async function seedSkillAssessments() {
+  const { bankFor, drawQuestions } = await import("../src/services/skillBank");
+  const user = (h: string) => prisma.user.findUniqueOrThrow({ where: { email: `${h}@dexterity.test` } });
+  const [abdullah, jubair, nusrat, tanvir] = await Promise.all(["abdullah", "jubair", "nusrat", "tanvir"].map(user));
+  // Abdullah's profile skills (normally filled from his parsed resume – re-parsing replaces them)
+  await prisma.user.update({ where: { id: abdullah.id }, data: { skills: ["React.js", "Next.js", "TypeScript", "Node.js", "SQL"] } });
+  /** a finished attempt with `correct` right answers */
+  const attempt = async (userId: string, skill: string, correct: number, hoursAgo: number) => {
+    const bank = bankFor(skill)!;
+    const qs = drawQuestions(bank, 5);
+    const answers = qs.map((q, i) => (i < correct ? q.answer : (q.answer + 1) % q.options.length));
+    const done = new Date(Date.now() - hoursAgo * 3_600_000);
+    await prisma.skillAssessment.create({ data: {
+      userId, skill: bank.label, skillKey: bank.key, questions: qs, answers, score: correct, total: 5,
+      status: correct >= 4 ? "PASSED" : "FAILED", startedAt: new Date(done.getTime() - 4 * 60_000), expiresAt: new Date(done.getTime() + 60_000), submittedAt: done,
+    } });
+  };
+  await attempt(abdullah.id, "React.js", 5, 72); // passed 3 days ago → badge
+  await attempt(abdullah.id, "Node.js", 2, 3); // failed 3 hours ago → retry in ~21 h
+  // verified instructors with badges (shown on their Marketplace profiles)
+  await attempt(jubair.id, "JavaScript", 5, 240);
+  await attempt(jubair.id, "Node.js", 4, 200);
+  await attempt(jubair.id, "React", 3, 190); // failed once…
+  await attempt(jubair.id, "React", 4, 160); // …passed later
+  await attempt(nusrat.id, "Python", 5, 300);
+  await attempt(nusrat.id, "SQL", 4, 280);
+  await attempt(tanvir.id, "Figma", 5, 150);
 }
 
 main().then(() => prisma.$disconnect()).catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });

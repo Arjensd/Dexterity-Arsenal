@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma";
 import { notFound, parse } from "../lib/errors";
 import { ok } from "../lib/http";
 import { requireAuth, requireRole } from "../middleware/auth";
+import { assessedSkills } from "./skillAssessments"; // [M4]
 import { notify } from "../services/notify";
 
 // Minimal admin tooling so instructors can be verified (full admin panel = common workflow #2).
@@ -11,7 +12,7 @@ const r = Router();
 r.use(requireAuth, requireRole("ADMIN"));
 
 r.get("/instructors/pending", async (_req, res) => {
-  ok(res, await prisma.user.findMany({
+  const list = await prisma.user.findMany({
     where: { role: "INSTRUCTOR", isVerified: false },
     select: {
       id: true, name: true, email: true, headline: true, skills: true, createdAt: true,
@@ -19,7 +20,9 @@ r.get("/instructors/pending", async (_req, res) => {
       profileStrength: true, verificationStatus: true,
       verificationRequests: { where: { status: "PENDING" }, select: { id: true, requestCode: true, portfolioUrl: true, submittedAt: true }, take: 1 },
     },
-  }));
+  });
+  // [M4] Skill Assessment: show which skills the applicant has already passed
+  ok(res, await Promise.all(list.map(async (u) => ({ ...u, assessedSkills: await assessedSkills(u.id) }))));
 });
 
 r.patch("/instructors/:id/verify", async (req, res) => {
