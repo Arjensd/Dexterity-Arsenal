@@ -22,6 +22,7 @@ import videoCourseRoutes from "./routes/courses"; // [M1] Module 2
 import learningRoutes from "./routes/learning"; // [M1] Module 2
 import reviewRoutes from "./routes/reviews";
 import analyticsRoutes from "./routes/analytics";
+import certificatesRoutes from "./routes/certificates";
 import { aiMode } from "./services/ai"; // [M4] Member 4 â€“ Module 2
 
 export const app = express();
@@ -61,6 +62,7 @@ app.use("/api/courses", videoCourseRoutes); // [M1] Module 2: Course Creation & 
 app.use("/api/enrollments", learningRoutes); // [M1] Module 2: My Learning & progress tracking
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/certificates", certificatesRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
