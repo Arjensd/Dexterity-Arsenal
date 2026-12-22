@@ -126,6 +126,21 @@ Re-run `npm run seed` at any time to reset all demo data.
 | Answers are personalised to the learner's course and progress | Each chat is tied to a live course; progress ("Lesson 3 of 8") comes from Member 2's `LiveClass` dates + the learner's subscription. The learning-guidance panel gives a quiz, takeaways and "recommended next" (next live class, PRO resource, an instructor's open slot) |
 | AI helps instructors generate course outlines | `POST /course-outlines/generate` (topic, level, modules, weeks, formats, goals, profile skills from the [M4] resume profile) → `CourseOutline`; refine with AI, edit/reorder by hand, then **Save as live course** creates a DRAFT `LiveCourse` in Member 2's My Live Courses |
 
+### [M1] Module 3 / Feature 1 - Task-Based Hiring Marketplace
+| Requirement | How it is implemented |
+|---|---|
+| Clients post tasks with budgets and deadlines | `POST /tasks` (title, category, description, skills, budget, deadline) → `Task` (OPEN); browse with `GET /tasks?search&category&minBudget&maxBudget&sort` (incl. **best match** for my skills) |
+| Skilled users apply | `POST /tasks/:id/applications` (cover letter, bid, delivery days) → `TaskApplication` + its first `TaskOffer`; the client sees skill match % and **✓ Assessed** skills ([M4]) |
+| Negotiate project terms | `POST /tasks/applications/:id/offers` (counter-offer, replaces the open one), `POST /tasks/offers/:id/decline`; whose turn it is is shown on both sides |
+| Work on a freelance basis | `POST /tasks/offers/:id/accept` – accepting the **other side's** latest offer hires the freelancer (one transaction: task IN_PROGRESS at the agreed amount, others declined) → the project continues in [M4]'s milestone workspace |
+
+### [M1] Extra feature - Course Completion Certificates
+| What | How it is implemented |
+|---|---|
+| Certificate at 100 % | `POST /certificates/claim` checks `progressFor()` = 100 % of the course's lessons, then stores a `CourseCertificate` with a unique code (`DA-2026-XXXXXX`) and a snapshot of names/numbers |
+| Print / PDF | `/certificates/:code` is a landscape certificate page with print CSS (**Print / Save as PDF**) |
+| Public verification | `GET /certificates/verify/:code` (no login) – anyone can confirm a certificate; `/certificates` has a "Verify a certificate" box |
+
 ### [M4] Module 1 / Feature 4 (part 2) - Skill Assessment Quiz
 | What | How it is implemented |
 |---|---|
@@ -162,7 +177,7 @@ Minimal **auth** (register/login/JWT, swappable Learner <-> Instructor role), **
 
 ## 4. Connecting the features with Postman - full walkthrough
 See **`backend/postman/POSTMAN-GUIDE.md`** (step by step, with the expected result of every request).
-Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant, folder 7 = [M1] Module 2 Course Creation & Marketplace (uses `backend/sample/course/*.mp4`), folder 8 = [M4] Module 3 Task Milestones (uses `backend/sample/task-work/*`), folder 9 = [M4] Skill Assessment Quiz (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
+Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json`, start the backend, and run the folders **in order** (0 -> 1 -> ... -> 11). Folder 4 = [M1] Skill Exchange, folder 5 = [M4] Resume Parsing, folder 6 = [M4] Module 2 AI Learning Assistant, folder 7 = [M1] Module 2 Course Creation & Marketplace (uses `backend/sample/course/*.mp4`), folder 8 = [M4] Module 3 Task Milestones (uses `backend/sample/task-work/*`), folder 9 = [M4] Skill Assessment Quiz, folder 10 = [M1] Task-Based Hiring Marketplace, folder 11 = [M1] Course Completion Certificates (pick `backend/sample/Abdullah_Resume_2026.pdf` for the two file fields if Postman asks). Every request has automated tests and stores tokens / IDs in collection variables for the next request.
 
 ---
 
@@ -208,6 +223,11 @@ Quick version: import `backend/postman/Dexterity-Arsenal.postman_collection.json
 | **[M1]** POST `/courses/:id/sections` · PATCH/DELETE `/courses/sections/:id` · POST `/courses/sections/:id/lessons` (form-data `file`) | instructor | Curriculum + lesson upload |
 | **[M1]** PATCH/DELETE `/courses/lessons/:id` · POST `/courses/lessons/:id/video` · POST `/courses/lessons/:id/resources` · DELETE `/courses/resources/:id` | instructor | Edit / reorder lessons, upload video & resources |
 | **[M1]** POST `/courses/:id/submit` · GET `/courses/admin/pending` · POST `/courses/admin/:id/review` | instructor / admin | Submit for review, approve / reject |
+| **[M1]** GET `/tasks` · `/tasks/categories` · `/tasks/:id` | public (more when signed in) | Browse / filter / task detail (client sees proposals, freelancer sees own proposal) |
+| **[M1]** POST `/tasks` · PATCH `/tasks/:id` · POST `/tasks/:id/cancel` · GET `/tasks/mine` | client / any | Post, edit, cancel; my posted tasks + my proposals |
+| **[M1]** POST `/tasks/:id/applications` · POST `/tasks/applications/:id/withdraw` · POST `/tasks/applications/:id/reject` | freelancer / client | Apply, withdraw, decline |
+| **[M1]** POST `/tasks/applications/:id/offers` · POST `/tasks/offers/:id/accept` · POST `/tasks/offers/:id/decline` | both parties | Counter-offer, accept (= hire), decline |
+| **[M1]** GET `/certificates/verify/:code` · GET `/certificates` · POST `/certificates/claim` `{courseId}` | public / learner | Verify, my certificates, claim at 100 % |
 | **[M4]** GET `/skill-assessments` · POST `/skill-assessments/start` `{skill}` | any | My skills + status / start (or resume) a quiz |
 | **[M4]** GET `/skill-assessments/:id` · POST `/skill-assessments/:id/submit` `{answers}` | owner | Running quiz (no answers) or result / submit |
 | **[M4]** GET `/skill-assessments/badges/:userId` | public | Skills a user has passed |
