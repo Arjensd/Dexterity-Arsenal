@@ -4,23 +4,109 @@
 
 | Tag in code | Member | Module 3 feature | Part of this guide |
 |---|---|---|---|
-| `[M1] Module 3` | Amed Rawnak Ishrak Bhuban (22299140) | #1 Task-Based Hiring Marketplace | **A** (comes next) |
+| `[M1] Module 3` | Amed Rawnak Ishrak Bhuban (22299140) | #1 Task-Based Hiring Marketplace | **A** |
 | `[M4] Module 3` | Md. Abdullah (22299119) | #4 Task Milestone & Work Submission Management | **B** |
 | `[M4]` (Module 1 extra) | Md. Abdullah (22299119) | Skill Assessment Quiz – completes Module 1 #4 "AI-Powered **Skill Assessment** & Resume Parsing" | **C** |
+| `[M1]` (extra) | Amed Rawnak Ishrak Bhuban (22299140) | Course Completion Certificates (not in the feature list) | **D** |
 
 **Before any demo:** run `./reset-data.sh` once. It creates the new tables and reloads every member's demo data. Then run `./start.sh`.
-**Postman:** the whole collection (folders 0–9) passes: **232 requests / 372 tests**.
+**Postman:** the whole collection (folders 0–11) passes: **285 requests / 449 tests**.
 
 The two Module 3 features fit together like this:
 - Rawnak's marketplace: a client posts a task, freelancers apply, and the client hires one at an agreed price.
 - Abdullah's feature: that hired task becomes a **project**, which is split into **milestones** that are submitted, reviewed and paid one at a time.
-- The `Task` table (tagged `[M1]`) is the hand-over point between the two. Until Rawnak's part is built, the hired tasks are created by the demo data.
+- The `Task` table (tagged `[M1]`) is the hand-over point between the two. Hiring someone in Rawnak's marketplace creates the project in Abdullah's workspace, with the hire as the first entry in its activity feed.
 
 ---
 
 ## A. [M1] Task-Based Hiring Marketplace (Rawnak)
 
-*To be added with Rawnak's Module 3 feature.*
+**Requirement (from the project doc):**
+- Clients can post project/task descriptions with specific budgets and deadlines.
+- Skilled users can apply for tasks, negotiate project terms, and complete work on a freelance basis.
+
+There was no Figma for Module 3, so the screens follow the project's design system. They're the **Tasks** item in the sidebar, with three tabs: Browse tasks, My tasks and Post a task.
+
+### A1. Demo data (log in as **Rawnak**, open **Tasks**)
+
+| Situation | Rawnak is… | What to show |
+|---|---|---|
+| *Build a portfolio website for my design studio* (budget BDT 25,000) | **client** | 4 proposals. Abdullah's is mid-negotiation: 22,000 → Rawnak 20,000 → Abdullah **21,000**, and it's Rawnak's turn. **Hire for BDT 21,000** opens Abdullah's milestone workspace |
+| *Python script to clean our class attendance sheets* (BDT 3,000) | client | 1 fresh proposal (Nusrat) |
+| *Python script to rename and sort 2,000 photos* (client: Nusrat) | **freelancer** | Nusrat countered his 4,000 with 3,500, so it's **his turn**: accept or counter |
+| *Translate 20 pages of course notes to Bangla* (client: Lina) | freelancer | Declined, with the client's reason |
+
+There are 11 open tasks across 6 categories to browse. Abdullah's four milestone projects also have the proposals they were hired from.
+
+### A2. How it works
+
+```
+Client  ─► /tasks/new          POST /api/tasks                          → Task (OPEN)
+Freelancer ─► /tasks/:id        POST /api/tasks/:id/applications         → TaskApplication + first TaskOffer (= the bid)
+Either side ─► counter-offer    POST /api/tasks/applications/:id/offers  → previous OPEN offer becomes SUPERSEDED
+The other side ─► accept        POST /api/tasks/offers/:id/accept        → HIRED: task IN_PROGRESS at the agreed amount,
+                                                                           other proposals declined, [M4] workspace starts
+```
+
+- **Models:**
+  - `Task` (posted by the client)
+  - `TaskApplication` (one per freelancer per task: cover letter, bid, delivery days, status `PENDING → NEGOTIATING → HIRED | REJECTED | WITHDRAWN`)
+  - `TaskOffer` (every price and delivery time either side proposed: `OPEN`, `SUPERSEDED`, `ACCEPTED` or `DECLINED`)
+- **Negotiation rules:**
+  - Only the client and that freelancer can negotiate (403 for anyone else).
+  - Only the *other* side can accept an offer (400 if you try your own).
+  - Only the *current* offer can be accepted; a replaced one gives 409.
+  - Repeating the same terms is refused (400).
+  - Both screens show **whose turn it is**: "Your turn to reply" or "Waiting for…".
+- **Hiring is one transaction:**
+  - The task changes from `OPEN` to `IN_PROGRESS` only if it's still open, so two accepts at once can't hire two people.
+  - The agreed amount and the hired freelancer are saved.
+  - Every other proposal is declined with "Another freelancer was hired".
+  - The hire is written to the project's activity feed.
+- **Skill match:**
+  - Each proposal shows the % of the task's skills the freelancer has. Skills come from their profile (resume) and the skills they teach in Skill Exchange.
+  - **✓ Assessed** marks skills they passed in Abdullah's Skill Assessment.
+  - Browse can sort by **Best match for me**.
+- **Notifications:** new proposal, counter-offer, offer declined, hired, not selected, proposal withdrawn, task cancelled.
+- **Freelance work** continues in the milestone workspace (part B): the client plans milestones, and the freelancer submits work and gets paid per milestone.
+
+### A3. Files (all tagged `[M1] Module 3`)
+
+| Layer | File |
+|---|---|
+| Model | `backend/prisma/schema.prisma`: `Task`, `TaskApplication`, `TaskOffer`, enums `TaskStatus`, `ApplicationStatus`, `OfferStatus` |
+| Controller | `backend/src/routes/tasks.ts` (`/api/tasks`), mounted in `app.ts` |
+| Seed | `seedTaskMarketplace()` in `backend/prisma/seed.ts` |
+| View | `frontend/src/app/(app)/tasks/page.tsx` (browse), `tasks/new/page.tsx` (post), `tasks/[id]/page.tsx` (detail, proposals, negotiation, hire), `tasks/mine/page.tsx` (my tasks), `frontend/src/components/tasks/bits.tsx`, `frontend/src/lib/tasks.ts`, "Tasks" nav item |
+| Tests | Postman folder **10** (41 requests) |
+
+### A4. Demo script (about 6 minutes)
+
+1. Log in as **Rawnak** and open **Tasks**.
+   - The list is sorted by **Best match for me**, and the green chips are skills he has.
+   - Filter by **Design** and a budget.
+2. **Post a task:**
+   - Fill in the title, category, description, skills (click a suggestion), budget and deadline, and watch the preview on the right.
+   - Click **Post task**. The new task shows "Proposals (0)".
+3. **Client side:** go to **My tasks** and open *Build a portfolio website*.
+   - Show the 4 proposals sorted by skill match, Abdullah's "React.js assessed" badge, and the negotiation thread (crossed-out older offers, then the current one).
+   - Click **Hire for BDT 21,000** and confirm. The banner reads "You hired Md. Abdullah", and the other proposals are now "Not selected".
+   - Click **Open project workspace**. That's Abdullah's milestone feature, ready for planning.
+4. **Freelancer side:** go to **My tasks → I applied**. The photo-script task says "Your turn to reply".
+   - Open it, click **Counter-offer** and send 3,800 for 4 days. It now shows "Waiting for Nusrat Jahan".
+5. **Applying:** log in as **Abdullah**, open *Fix bugs in a React Native expense tracker*, fill the proposal form and send it.
+6. **Postman:** run folder 10.
+
+### A5. Likely viva questions
+
+- **How does negotiation work?** Every price and delivery time is a `TaskOffer`. A new offer replaces (supersedes) the open one. Whoever didn't make the current offer can accept it, decline it, or counter.
+- **What if two people click "accept" at the same time?** The hire runs in a `$transaction` that only updates a task that's still `OPEN`. The second request finds `count = 0` and gets a 409.
+- **How does it connect to the other features?**
+  - Hiring creates the project for Abdullah's milestones.
+  - Proposals show Abdullah's skill-assessment badges.
+  - Skills come from Abdullah's resume parser and Rawnak's own Skill Exchange.
+  - Notifications use Jubair's bell.
+- **Can someone apply to their own task, or twice?** No. Their own task gives 400; a second proposal gives 409 (`@@unique([taskId, freelancerId])`).
 
 ---
 
@@ -137,7 +223,7 @@ Client             ─► POST /api/task-work/submissions/:id/review
 
 - Payments are a mock escrow (released amounts are recorded, no real money moves). Real payment processing is Module 3 #2 (Jubair).
 - There are no in-project chat threads; communication is through submission messages, feedback and notifications.
-- Until Rawnak's marketplace is built, hired tasks come from the demo data.
+- Hired tasks come from Rawnak's marketplace (part A); the 4 demo projects were seeded already hired.
 
 ---
 
@@ -205,3 +291,55 @@ Marketplace profile ─► GET /api/instructors/:id → assessedSkills → "✓ 
 - **What if they change their computer clock or wait out the timer?** The deadline is `expiresAt` on the server. A submit more than 15 seconds after it is rejected, and an abandoned quiz is marked `EXPIRED` the next time the list loads.
 - **Why a cooldown?** Questions are drawn from a small bank, so instant retakes would let people memorise answers. 24 hours makes the badge mean something.
 - **How does "React" on a profile match a passed "React.js"?** Both map to the same bank key (`bankFor()` aliases). The instructor API returns exactly which profile skills are covered.
+
+---
+
+## D. [M1] Extra feature: Course Completion Certificates (Rawnak)
+
+**Why:** this isn't in the project's feature list. It closes the gap noted in Module 2 ("no certificate yet"). A learner who finishes a whole course in Rawnak's Course Marketplace gets a certificate that anyone can check.
+
+### D1. Demo data
+- **Rawnak** has finished the free course *UX Writing: Words That Work* (9 of 9 lessons) but hasn't claimed the certificate yet.
+- **Lina** already has a certificate for *JavaScript Essentials*, code **`DA-2026-LNA7JS`**.
+
+### D2. How it works
+
+```
+My Learning (100 %) ─► "Certificate" ─► POST /api/certificates/claim {courseId}  → checks progressFor() = 100 %
+                                                                               → CourseCertificate (unique code DA-YYYY-XXXXXX)
+/certificates/:code ─► GET /api/certificates/verify/:code   (public, no login)  → printable certificate + "Verified" banner
+```
+
+- **Claiming:**
+  - You can only claim when **every lesson** is complete; otherwise you get 422 with "x of y done".
+  - Each person gets one certificate per course (`@@unique([userId, courseId])`); claiming again returns the same one.
+- **The code:**
+  - Format `DA-<year>-` plus 6 characters, using an alphabet without 0/O or 1/I so it's easy to read and type.
+  - The code is unique; a clash is retried automatically.
+- **A snapshot:** the learner's name, course title, instructor, lesson count and hours are **copied at issue time**, so the certificate never changes later.
+- **Print / Save as PDF:** a print stylesheet prints only the certificate, on landscape A4, without the website around it. No extra PDF library was needed.
+- **Verifying:**
+  - Anyone can open `/certificates/<code>` or type a code on **Certificates → Verify a certificate**.
+  - An unknown code shows "No certificate found".
+
+### D3. Files (all tagged `[M1]`)
+
+| Layer | File |
+|---|---|
+| Model | `CourseCertificate` in `backend/prisma/schema.prisma` |
+| Controller | `backend/src/routes/certificates.ts` (`/api/certificates`), mounted in `app.ts` |
+| Seed | `seedCertificates()` in `backend/prisma/seed.ts` |
+| View | `frontend/src/app/(app)/certificates/page.tsx` (verify box, my certificates, ready to claim), `certificates/[code]/page.tsx` (the certificate), `components/course-marketplace/CertificateButton.tsx` (on My Learning cards and in the lesson player at 100 %), `frontend/src/lib/certificates.ts` |
+| Tests | Postman folder **11** (12 requests) |
+
+### D4. Demo script (about 2 minutes)
+
+1. As **Rawnak**, open **Courses → My learning**. *UX Writing* is at 100 %, so click **Certificate**.
+2. The certificate opens. Point out the "Verified" banner and the code, then click **Print / Save as PDF**.
+3. Click **Copy verification link**, sign out, and paste it. The certificate still opens, because verification is public.
+4. On **/certificates**, type `DA-2026-LNA7JS` (Lina's), then a made-up code to show "No certificate found".
+
+### D5. Likely viva questions
+
+- **Can someone fake a certificate?** They could edit a screenshot, but not the record. The code only verifies if it's in our database, and the page shows the stored name and course.
+- **Why copy the names instead of joining the tables?** A certificate is a historical record. If the course is renamed later, issued certificates must still show what was completed.

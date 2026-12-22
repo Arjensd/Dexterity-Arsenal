@@ -23,6 +23,8 @@ import learningRoutes from "./routes/learning"; // [M1] Module 2
 import reviewRoutes from "./routes/reviews";
 import taskWorkRoutes from "./routes/taskWork"; // [M4] Member 4 – Module 3
 import skillAssessmentRoutes from "./routes/skillAssessments"; // [M4] Member 4 – Module 1 (Skill Assessment Quiz)
+import taskRoutes from "./routes/tasks"; // [M1] Member 1 – Module 3 (Task-Based Hiring Marketplace)
+import certificateRoutes from "./routes/certificates"; // [M1] Member 1 – extra: Course Completion Certificates
 import analyticsRoutes from "./routes/analytics";
 import { aiMode } from "./services/ai"; // [M4] Member 4 – Module 2
 
@@ -63,6 +65,8 @@ app.use("/api/courses", videoCourseRoutes); // [M1] Module 2: Course Creation & 
 app.use("/api/enrollments", learningRoutes); // [M1] Module 2: My Learning & progress tracking
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/skill-assessments", skillAssessmentRoutes); // [M4] Module 1: Skill Assessment Quiz
+app.use("/api/tasks", taskRoutes); // [M1] Module 3: Task-Based Hiring Marketplace
+app.use("/api/certificates", certificateRoutes); // [M1] extra: Course Completion Certificates
 app.use("/api/task-work", taskWorkRoutes); // [M4] Module 3: Task Milestone & Work Submission Management
 app.use("/api/analytics", analyticsRoutes);
 app.use(notFoundHandler);
