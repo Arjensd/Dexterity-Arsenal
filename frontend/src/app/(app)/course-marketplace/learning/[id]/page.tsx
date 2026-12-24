@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import { duration, fileSize, mediaUrl, type Player, type PlayerLesson, type Progress as ProgressT } from "@/lib/courseMarketplace";
 import { CoursesHeader } from "@/components/course-marketplace/bits";
+import { CertificateButton } from "@/components/course-marketplace/CertificateButton"; // [M1] extra feature
 import { Avatar, Button, Card, cx, inputCls, Skeleton, useToast } from "@/components/ui";
 
 type Tab = "overview" | "resources" | "notes" | "qa";
@@ -68,7 +69,7 @@ function LessonPlayer({ id }: { id: string }) {
       const r = await api<{ message: string; progress: ProgressT }>(`/enrollments/${d.enrollmentId}/lessons/${lesson.id}/complete`, { method: lesson.completed ? "DELETE" : "POST" });
       applyProgress(r.progress, lesson.id, !lesson.completed);
       toast("success", r.message);
-      if (!lesson.completed && r.progress.percent === 100) toast("success", "Course complete — your certificate is ready 🏆");
+      if (!lesson.completed && r.progress.percent === 100) toast("success", "Course complete — click Certificate to get yours 🏆");
     } catch (e) { toast("error", (e as Error).message); } finally { setBusy(false); }
   };
 
@@ -162,7 +163,7 @@ function LessonPlayer({ id }: { id: string }) {
             <div className="flex items-center gap-2">
               <span className="text-[28px] font-extrabold text-primary">{p.percent}%</span>
               <span className="text-sm font-semibold text-ink-700">complete</span>
-              {p.percent === 100 ? <span className="ml-auto flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-[#15803d]"><Award className="h-3.5 w-3.5" /> Certificate</span>
+              {p.percent === 100 ? <CertificateButton courseId={d.course.id} label="Certificate" className="ml-auto h-8 px-3 text-xs" /* [M1] extra feature */ />
                 : p.streakDays > 0 && <span className="ml-auto flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#b45309]"><Flame className="h-3.5 w-3.5" /> {p.streakDays}-day streak</span>}
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-white"><div className="brand-gradient h-full rounded-full transition-all" style={{ width: `${p.percent}%` }} /></div>

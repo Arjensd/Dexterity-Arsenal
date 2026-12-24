@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useRequireAuth } from "@/lib/auth";
 import { duration, type LearningRow } from "@/lib/courseMarketplace";
 import { CoursesHeader, Thumb } from "@/components/course-marketplace/bits";
+import { CertificateButton } from "@/components/course-marketplace/CertificateButton"; // [M1] extra feature
 import { Card, EmptyState, Progress, Skeleton } from "@/components/ui";
 
 export default function MyLearning() {
@@ -17,7 +18,9 @@ export default function MyLearning() {
 
   return (
     <div className="max-w-[1120px]">
-      <CoursesHeader title="My Learning" subtitle="Continue where you left off and track your completion progress." active={1} />
+      <CoursesHeader title="My Learning" subtitle="Continue where you left off and track your completion progress." active={1}>
+        <Link href="/certificates" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-primary"><Award className="h-4 w-4" /> My certificates →</Link>
+      </CoursesHeader>
       {!rows ? <div className="grid gap-5 md:grid-cols-2"><Skeleton className="h-44 rounded-3xl" /><Skeleton className="h-44 rounded-3xl" /></div>
         : rows.length === 0 ? (
           <EmptyState title="You haven't bought a course yet" hint="Find a course in the marketplace — free preview lessons let you try before you buy."
@@ -36,7 +39,7 @@ export default function MyLearning() {
                   </div>
                   <div className="mt-1.5"><Progress value={p.percent} /></div>
                   <div className="mt-auto flex items-center gap-2 pt-3">
-                    {p.percent === 100 ? <span className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-[#15803d]"><Award className="h-3.5 w-3.5" /> Completed</span>
+                    {p.percent === 100 ? <CertificateButton courseId={course.id} label="Certificate" /* [M1] extra feature */ />
                       : p.streakDays > 0 && <span className="flex items-center gap-1 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-bold text-[#b45309]"><Flame className="h-3.5 w-3.5" /> {p.streakDays}-day streak</span>}
                     <Link href={`/course-marketplace/learning/${course.id}`} className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-white"><Play className="h-3.5 w-3.5 fill-current" /> {p.completedLessons ? "Continue" : "Start"}</Link>
                   </div>

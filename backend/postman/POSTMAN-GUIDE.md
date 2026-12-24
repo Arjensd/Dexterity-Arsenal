@@ -170,3 +170,28 @@ Run it after `./reset-data.sh` **without** an `OPENAI_API_KEY` (with a key, skil
 | 11-13 | Other user's attempt, open running attempt, wrong answer count | **404** / 200 / **422** | Privacy, still no answers |
 | 14-16 | Submit, submit twice, retake | 200 / **409** / **409 or 429** | Server scoring, answers + explanations after submit |
 | 17-20 | History, public badges, instructor profile | 200 | Badges on Jubair's profile (React, JavaScript, Node.js – not HTML) |
+
+## [M1] Folder 10 - Module 3: Task-Based Hiring Marketplace (Rawnak)
+Run after `./reset-data.sh`.
+
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-5 | Logins (Rawnak, Abdullah, Nusrat, Jubair, Omar) | 200 | Tokens saved |
+| 6-9 | Browse, filter, best match, categories | 200 | Search, category/budget filter, sort by skill match |
+| 10 | My tasks | 200 | 4 proposals waiting for Rawnak; his turn on Nusrat's counter-offer |
+| 11-13 | Post a task: invalid, past deadline, valid | **422** / **400** / 201 | Validation |
+| 14-17 | Apply to own task, short letter, apply, apply twice | **400** / **422** / 201 / **409** | Apply rules, first offer = bid |
+| 18-21 | Accept own offer, outsider counter, client counter, accept a replaced offer | **400** / **403** / 201 / **409** | Only the other side can accept the *current* offer |
+| 22-23 | Same terms again, thread + turn | **400** / 200 | Negotiation history (SUPERSEDED → OPEN) |
+| 24-28 | Freelancer accepts → hired, task in progress, [M4] workspace, apply after hire, cancel after hire | 200 / 200 / 200 / **409** / **409** | Hire hands over to Abdullah's milestones |
+| 29-32 | Portfolio task: open, decline one, hire Abdullah, others auto-declined | 200 | Only one hire per task |
+| 33-37 | Freelancer counter, client declines offer, withdraw, withdraw twice | 201 / 200 / 200 / **409** | Freelancer side |
+| 38-41 | Post + cancel, hidden after cancel, cancel someone else's | 201 / 200 / **404** / **403** | Cancelling |
+
+## [M1] Folder 11 - Extra: Course Completion Certificates (Rawnak)
+| # | Request | Expect | What it proves |
+|---|---|---|---|
+| 1-4 | Login, verify Lina's code, lower-case code, unknown code | 200 / 200 / 200 / **404** | Public verification |
+| 5-6 | My certificates without login / with login | **401** / 200 | "UX Writing" is ready to claim |
+| 7-9 | Find course, claim unfinished, claim not owned | 200 / **422** / **404** | Only 100 % finished, owned courses |
+| 10-12 | Claim, claim again, verify the new code | 201 / 200 / 200 | One certificate per course, code format `DA-YYYY-XXXXXX` |

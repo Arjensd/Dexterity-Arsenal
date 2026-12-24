@@ -20,6 +20,7 @@ async function main() {
     // [M1] + [M4] tables first (they reference users)
     prisma.tutorMessage.deleteMany(), prisma.tutorConversation.deleteMany(), prisma.courseOutline.deleteMany(), // [M4] Module 2
     prisma.skillAssessment.deleteMany(), // [M4] Skill Assessment Quiz
+    prisma.courseCertificate.deleteMany(), prisma.taskOffer.deleteMany(), prisma.taskApplication.deleteMany(), // [M1] certificates + Module 3
     prisma.taskActivity.deleteMany(), prisma.submissionFile.deleteMany(), prisma.milestoneSubmission.deleteMany(), prisma.taskMilestone.deleteMany(), prisma.task.deleteMany(), // [M4]/[M1] Module 3
     prisma.courseWishlist.deleteMany(), prisma.videoCourseQuestion.deleteMany(), prisma.lessonNote.deleteMany(), prisma.lessonProgress.deleteMany(), // [M1] Module 2
     prisma.courseEnrollment.deleteMany(), prisma.lessonResource.deleteMany(), prisma.videoLesson.deleteMany(), prisma.videoSection.deleteMany(), prisma.videoCourse.deleteMany(),
@@ -160,11 +161,13 @@ async function main() {
   await seedCourseMarketplace(); // [M1] Module 2
   await seedTaskMilestones(); // [M4] Module 3
   await seedSkillAssessments(); // [M4] Module 1 – Skill Assessment Quiz
+  await seedTaskMarketplace(); // [M1] Module 3 – Task-Based Hiring Marketplace
+  await seedCertificates(); // [M1] extra – Course Completion Certificates
 
   console.log("Seeded. Accounts (password: " + PASSWORD + "):");
   console.log("  admin@dexterity.test | learner@dexterity.test | learner2@dexterity.test");
   console.log("  jubair@dexterity.test | nusrat@dexterity.test | tanvir@dexterity.test | pending@dexterity.test");
-  console.log("  [M1] rawnak@dexterity.test (Skill Exchange + Course Marketplace demo) | [M4] abdullah@dexterity.test (Resume Parser + Skill Assessment + AI Tutor + Task Milestones demo)");
+  console.log("  [M1] rawnak@dexterity.test (Skill Exchange + Course Marketplace + Task Marketplace + Certificates demo) | [M4] abdullah@dexterity.test (Resume Parser + Skill Assessment + AI Tutor + Task Milestones demo)");
   void learner; void learner2;
 }
 
@@ -556,6 +559,95 @@ async function seedSkillAssessments() {
   await attempt(nusrat.id, "Python", 5, 300);
   await attempt(nusrat.id, "SQL", 4, 280);
   await attempt(tanvir.id, "Figma", 5, 150);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – Module 3 / Feature 1: Task-Based Hiring Marketplace demo data
+// ─────────────────────────────────────────────────────────────────────────────
+async function seedTaskMarketplace() {
+  const user = (h: string) => prisma.user.findUniqueOrThrow({ where: { email: `${h}@dexterity.test` } });
+  const [rawnak, abdullah, jubair, nusrat, tanvir, lina, omar, lamia, arif, mahir, tasnim, farzana] = await Promise.all(
+    ["rawnak", "abdullah", "jubair", "nusrat", "tanvir", "learner", "learner2", "lamia", "arif", "mahir", "tasnim", "farzana"].map(user));
+  const ago = (days: number, hour = 10) => { const d = new Date(Date.now() - days * DAY); d.setHours(hour, 0, 0, 0); return d; };
+  const task = (clientId: string, title: string, category: string, skills: string[], budgetBdt: number, inDays: number, postedDaysAgo: number, description: string) =>
+    prisma.task.create({ data: { clientId, title, category, skills, budgetBdt, deadline: new Date(Date.now() + inDays * DAY), createdAt: ago(postedDaysAgo), description } });
+  /** a proposal with its negotiation: offers = [fromUserId, amount, days, message?][]; the last one stays OPEN unless closed */
+  const apply = async (taskId: string, freelancerId: string, coverLetter: string, offers: [string, number, number, string?][], status: "PENDING" | "NEGOTIATING" | "HIRED" | "REJECTED" | "WITHDRAWN" = offers.length > 1 ? "NEGOTIATING" : "PENDING", daysAgo = 2, rejectReason?: string) => {
+    const a = await prisma.taskApplication.create({ data: { taskId, freelancerId, coverLetter, bidBdt: offers[0][1], deliveryDays: offers[0][2], status, rejectReason, createdAt: ago(daysAgo) } });
+    for (const [i, [from, amountBdt, deliveryDays, message]] of offers.entries()) {
+      const last = i === offers.length - 1;
+      await prisma.taskOffer.create({ data: { applicationId: a.id, fromUserId: from, amountBdt, deliveryDays, message: message ?? (i === 0 ? "My proposal" : null), createdAt: new Date(ago(daysAgo).getTime() + i * 5 * 3_600_000),
+        status: !last ? "SUPERSEDED" : status === "HIRED" ? "ACCEPTED" : status === "PENDING" || status === "NEGOTIATING" ? "OPEN" : "DECLINED" } });
+    }
+    return a;
+  };
+
+  // 1) Rawnak is the CLIENT – 4 proposals, negotiating with Abdullah (demo: accept 21,000 → hired → milestone workspace)
+  const site = await task(rawnak.id, "Build a portfolio website for my design studio", "Programming", ["Next.js", "React.js", "Tailwind CSS", "Responsive design"], 25000, 20, 3,
+    "I run a small design studio and need a fast portfolio website: home, projects gallery with filters, about, and a contact form that emails me. Must look great on phones. Please share similar work.");
+  await apply(site.id, abdullah.id, "I build Next.js + Tailwind sites every week — see the SmileCare dashboard I'm doing now. I can deliver all pages in 10 days with a preview link after day 4.",
+    [[abdullah.id, 22000, 10], [rawnak.id, 20000, 12, "Could you do BDT 20,000 if I give you 2 more days?"], [abdullah.id, 21000, 12, "Let's meet in the middle at 21,000 with 12 days."]], "NEGOTIATING", 3);
+  await apply(site.id, jubair.id, "Full-stack developer with 8 years of experience. I'll deliver a polished site in a week, including SEO basics.", [[jubair.id, 24000, 7]], "PENDING", 2);
+  await apply(site.id, lamia.id, "I'm a UI designer and can design + build it in Framer or Next.js. Portfolio sites are my favourite projects.", [[lamia.id, 18000, 14]], "PENDING", 2);
+  await apply(site.id, mahir.id, "I'm learning web development and would love to build this at a lower price. I'll work carefully.", [[mahir.id, 12000, 21]], "PENDING", 1);
+  // 2) Rawnak is the CLIENT – a small fresh task
+  const sheets = await task(rawnak.id, "Python script to clean our class attendance sheets", "Data Science", ["Python", "Pandas", "Excel"], 3000, 7, 1,
+    "We have 12 Excel attendance sheets with different column names and typos in student IDs. I need a Python script that merges them into one clean sheet and flags duplicates.");
+  await apply(sheets.id, nusrat.id, "Data scientist here — this is a 2-hour job with Pandas. I'll include a short README so you can rerun it every semester.", [[nusrat.id, 2500, 2]], "PENDING", 0);
+
+  // 3) Rawnak is the FREELANCER – the client countered; it's Rawnak's move (demo: accept or counter)
+  const photos = await task(nusrat.id, "Python script to rename and sort 2,000 photos", "Programming", ["Python", "Automation"], 4500, 9, 4,
+    "My field-work photos have random names. I need a script that renames them by date taken (EXIF) and sorts them into folders by month. Windows and Mac.");
+  await apply(photos.id, rawnak.id, "I teach Python and write automation scripts like this often. I'll use Pillow for EXIF dates and test it on both Windows and Mac.",
+    [[rawnak.id, 4000, 5], [nusrat.id, 3500, 5, "Budget is a bit tight this month — would BDT 3,500 work?"]], "NEGOTIATING", 3);
+  // 4) Rawnak is the FREELANCER – declined
+  const translate = await task(lina.id, "Translate 20 pages of course notes to Bangla", "Writing", ["Translation", "Bangla", "English"], 5000, 14, 6,
+    "English lecture notes on biology need a natural Bangla translation for first-year students. Diagrams don't need changes.");
+  await apply(translate.id, rawnak.id, "Native Bangla speaker; I translate my own Python tutorials. I can finish in a week.", [[rawnak.id, 5000, 7]], "REJECTED", 5, "I need someone with translation experience in biology.");
+  await apply(translate.id, tasnim.id, "I've translated two textbooks for BRAC University. Sample attached on request.", [[tasnim.id, 5500, 8]], "PENDING", 5);
+
+  // more open tasks to browse
+  const rn = await task(jubair.id, "Fix bugs in a React Native expense tracker", "Programming", ["React Native", "JavaScript", "Firebase"], 12000, 12, 2,
+    "Our expense tracker app crashes when adding photos on Android and the monthly totals are off by one day. Fix both and add a simple test.");
+  await apply(rn.id, arif.id, "I've shipped two React Native apps with Firebase. I can find the crash quickly.", [[arif.id, 11000, 6]], "PENDING", 1);
+  await task(farzana.id, "Run 5 usability tests on our signup flow", "Design", ["User Research", "UI/UX Design"], 8000, 15, 2,
+    "Recruit 5 university students, run moderated tests on our app's signup flow (Figma prototype) and send a short report with the top problems and recordings.");
+  await task(tasnim.id, "Edit 3 YouTube videos about public speaking", "Video & Audio", ["Video editing", "Premiere Pro"], 7500, 8, 1,
+    "Three 12-minute talking-head videos: cut mistakes, add captions in English, simple title cards and background music. Raw footage on Google Drive.");
+  await task(omar.id, "Logo for my tea stall 'Cha Adda'", "Design", ["Logo design", "Illustrator"], 3500, 6, 0,
+    "A friendly, simple logo for a roadside tea stall that will go on cups and a banner. Warm colours, Bangla + English name.");
+  await task(mahir.id, "Write product descriptions for 30 guitars", "Writing", ["Copywriting", "SEO"], 4000, 10, 3,
+    "Short, honest descriptions (80–120 words) for 30 guitars in our online shop, with SEO titles. Specs sheet provided.");
+  await task(tanvir.id, "Excel dashboard for monthly sales", "Data Science", ["Excel", "Data visualization"], 6500, 9, 4,
+    "Turn our raw monthly sales export into an Excel dashboard with pivot tables, a few charts and a month selector.");
+  await task(lamia.id, "Facebook ads for a clothing brand launch", "Marketing", ["Facebook Ads", "Copywriting"], 10000, 11, 1,
+    "Set up and run a 2-week Facebook/Instagram ad campaign for our Eid collection launch, including 3 ad copies and weekly reports.");
+
+  // the hired projects of Member 4's milestone demo get the proposals they were hired from
+  for (const t of await prisma.task.findMany({ where: { hiredUserId: { not: null } } })) {
+    await apply(t.id, t.hiredUserId!, "I've done similar work before and can start right away.", [[t.hiredUserId!, t.budgetBdt, 14], [t.clientId, t.agreedAmountBdt!, 14, "Can we agree on this amount?"]], "HIRED", Math.ceil((Date.now() - (t.hiredAt ?? new Date()).getTime()) / DAY) + 1);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – extra feature: Course Completion Certificates demo data
+// ─────────────────────────────────────────────────────────────────────────────
+async function seedCertificates() {
+  const user = (h: string) => prisma.user.findUniqueOrThrow({ where: { email: `${h}@dexterity.test` } });
+  const [rawnak, lina] = await Promise.all([user("rawnak"), user("learner")]);
+  const course = (title: string) => prisma.videoCourse.findFirstOrThrow({ where: { title }, include: { instructor: true, sections: { include: { lessons: true } } } });
+  // Lina finished JavaScript Essentials 18 days ago → certificate already issued (verify demo: DA-2026-LNA7JS)
+  const js = await course("JavaScript Essentials");
+  const jsLessons = js.sections.flatMap((s) => s.lessons);
+  await prisma.courseCertificate.create({ data: {
+    code: "DA-2026-LNA7JS", userId: lina.id, courseId: js.id, learnerName: lina.name, courseTitle: js.title, instructorName: js.instructor.name,
+    totalMinutes: jsLessons.reduce((n, l) => n + l.durationMin, 0), lessons: jsLessons.length, issuedAt: new Date(Date.now() - 18 * DAY),
+  } });
+  // Rawnak finished the free "UX Writing" course but hasn't claimed the certificate yet (claim demo)
+  const ux = await course("UX Writing: Words That Work");
+  const e = await prisma.courseEnrollment.create({ data: { userId: rawnak.id, courseId: ux.id, pricePaid: 0, paymentRef: "FREE", enrolledAt: new Date(Date.now() - 12 * DAY) } });
+  const uxLessons = ux.sections.flatMap((s) => s.lessons);
+  await prisma.lessonProgress.createMany({ data: uxLessons.map((l, i) => ({ enrollmentId: e.id, lessonId: l.id, completedAt: new Date(Date.now() - (11 - Math.floor(i / 1.2)) * DAY) })) });
 }
 
 main().then(() => prisma.$disconnect()).catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });

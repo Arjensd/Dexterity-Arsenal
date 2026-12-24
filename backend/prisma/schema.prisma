@@ -3,7 +3,8 @@
 //                                     Module 2 / Feature 2 (Live Course Subscription Model)
 // [M1] Member 1 (Amed Rawnak Ishrak Bhuban): Module 1 / Feature 1 (Skill Exchange & Partner Matching)
 //                                            Module 2 / Feature 1 (Course Creation & Marketplace)
-//                                            Module 3 / Feature 1 (Task-Based Hiring Marketplace: the Task model)
+//                                            Module 3 / Feature 1 (Task-Based Hiring Marketplace)
+//                                            Extra: Course Completion Certificates
 // [M3] Member 3 (Farhan Ahmed): Review & Rating system (Review model)
 // [M4] Member 4 (Md. Abdullah): Module 1 / Feature 4 (AI-Powered Skill Assessment & Resume Parsing + Skill Assessment Quiz)
 //                               Module 2 / Feature 4 (AI-Powered Learning Assistant)
@@ -125,8 +126,13 @@ model User {
   courseWishlist    CourseWishlist[]
 
   // [M1] Module 3 – Task-Based Hiring Marketplace (tasks I posted as a client / tasks I was hired for)
-  tasksPosted Task[] @relation("taskClient")
-  tasksHired  Task[] @relation("taskFreelancer")
+  tasksPosted      Task[]            @relation("taskClient")
+  tasksHired       Task[]            @relation("taskFreelancer")
+  taskApplications TaskApplication[]
+  taskOffers       TaskOffer[]
+
+  // [M1] Extra feature – Course Completion Certificates
+  certificates CourseCertificate[]
 
   // [M4] Module 3 – Task Milestone & Work Submission Management
   milestoneSubmissions MilestoneSubmission[]
@@ -598,8 +604,9 @@ model VideoCourse {
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
-  sections    VideoSection[]
-  enrollments CourseEnrollment[]
+  sections     VideoSection[]
+  enrollments  CourseEnrollment[]
+  certificates CourseCertificate[] // [M1] extra feature
   questions   VideoCourseQuestion[]
   wishlists   CourseWishlist[]
   reviews     Review[]
@@ -761,9 +768,85 @@ model Task {
   milestones TaskMilestone[]
   activities TaskActivity[]
 
+  // [M1] Module 3 – proposals from freelancers
+  applications TaskApplication[]
+
   @@index([status, category])
   @@index([clientId])
   @@index([hiredUserId])
+}
+
+enum ApplicationStatus {
+  PENDING // waiting for the client
+  NEGOTIATING // counter-offers are going back and forth
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum OfferStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+  SUPERSEDED // replaced by a newer offer
+}
+
+/// [M1] A freelancer's proposal for a task (one per freelancer per task)
+model TaskApplication {
+  id           String            @id @default(uuid())
+  taskId       String
+  task         Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  freelancerId String
+  freelancer   User              @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  coverLetter  String
+  bidBdt       Int
+  deliveryDays Int
+  status       ApplicationStatus @default(PENDING)
+  rejectReason String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  offers       TaskOffer[]
+
+  @@unique([taskId, freelancerId])
+  @@index([freelancerId, status])
+}
+
+/// [M1] Negotiation: the terms each side proposes. Accepting the other side's open offer hires the freelancer.
+model TaskOffer {
+  id            String          @id @default(uuid())
+  applicationId String
+  application   TaskApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  fromUserId    String
+  fromUser      User            @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  amountBdt     Int
+  deliveryDays  Int
+  message       String?
+  status        OfferStatus     @default(OPEN)
+  createdAt     DateTime        @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [M1] Member 1 – EXTRA FEATURE: Course Completion Certificates
+// A learner who completes 100% of a video course can claim a certificate with a unique code;
+// anyone can check the code on the public verification page.
+// ─────────────────────────────────────────────────────────────────────────────
+model CourseCertificate {
+  id             String      @id @default(uuid())
+  code           String      @unique // e.g. DA-2026-7K3QX9
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId       String
+  course         VideoCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  learnerName    String // copied at issue time so the certificate never changes
+  courseTitle    String
+  instructorName String
+  totalMinutes   Int
+  lessons        Int
+  issuedAt       DateTime    @default(now())
+
+  @@unique([userId, courseId])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
