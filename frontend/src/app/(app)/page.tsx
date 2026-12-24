@@ -1,121 +1,258 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, CalendarDays, Crown, FileText, Sparkles } from "lucide-react";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { fmtDateTime } from "@/lib/format";
-import type { CourseCard, MyBooking, MySubscription, PublicUser } from "@/lib/types";
-import { Avatar, Button, Card, CoverArt, Rating, Skeleton } from "@/components/ui";
 
-export default function HomePage() {
-  const { user, loading } = useAuth();
-  const [bookings, setBookings] = useState<MyBooking[] | null>(null);
-  const [subs, setSubs] = useState<MySubscription[] | null>(null);
-  const [instructors, setInstructors] = useState<PublicUser[] | null>(null);
-  const [courses, setCourses] = useState<CourseCard[] | null>(null);
+import { useEffect, useState } from "react";
+import { Award, CheckCircle2, Lock, Printer, ShieldCheck, X } from "lucide-react";
+import { api } from "@/lib/api";
+
+type BadgeItem = {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  earned: boolean;
+  progress: number;
+  target: number;
+  code: string | null;
+  issuedAt: string | null;
+};
+
+type CertificatesResponse = {
+  userName: string;
+  role: string;
+  stats: {
+    earnedCount: number;
+    totalCount: number;
+    totalSessions: number;
+    reviewsGiven: number;
+  };
+  badges: BadgeItem[];
+};
+
+export default function CertificatesPage() {
+  const [data, setData] = useState<CertificatesResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState<BadgeItem | null>(null);
 
   useEffect(() => {
-    api<PublicUser[]>("/instructors").then((r) => setInstructors(r.slice(0, 3))).catch(() => setInstructors([]));
-    api<CourseCard[]>("/live-courses").then((r) => setCourses(r.slice(0, 3))).catch(() => setCourses([]));
-    if (user) {
-      api<MyBooking[]>("/sessions/bookings/mine?upcoming=true").then(setBookings).catch(() => setBookings([]));
-      api<MySubscription[]>("/subscriptions").then(setSubs).catch(() => setSubs([]));
-    }
-  }, [user]);
+    api<CertificatesResponse>("/certificates/me")
+      .then(setData)
+      .catch((err) => setError(err?.message || "Failed to load certificates"))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const next = bookings?.[0];
-  const activeSubs = subs?.filter((s) => s.isActive) ?? [];
+  if (loading) {
+    return (
+      <div className="p-6 text-sub">Loading your badges &amp; certificates...</div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="rounded-3xl bg-white p-6 text-danger shadow-sm">
+        {error || "Could not load certificates."}
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-5xl">
-      <h1>{loading ? "Welcome" : user ? `Hi ${user.name.split(" ")[0]} 👋` : "Learn. Teach. Grow Together."}</h1>
-      <p className="mt-1 max-w-xl text-sub">{user ? "Here's what's happening on your learning journey." : "Book 1-on-1 or group sessions with verified experts, and subscribe to live courses."}</p>
-
-      <div className="mt-7 grid gap-5 md:grid-cols-2">
-        <Link href="/marketplace">
-          <Card className="flex items-center gap-5 p-5 transition hover:-translate-y-0.5 hover:shadow-pop">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-primary text-white"><CalendarDays className="h-8 w-8" /></div>
-            <div className="flex-1"><div className="text-xl font-bold">Book a Session</div><div className="text-sub">Schedule 1-on-1 or group sessions with an expert.</div></div>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-primary-soft text-primary"><ArrowRight className="h-5 w-5" /></span>
-          </Card>
-        </Link>
-        <Link href="/marketplace">
-          <Card className="flex items-center gap-5 p-5 transition hover:-translate-y-0.5 hover:shadow-pop">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-secondary text-white"><Crown className="h-8 w-8" /></div>
-            <div className="flex-1"><div className="text-xl font-bold">Join a Live Course</div><div className="text-sub">Weekly live classes, resources and priority Q&amp;A.</div></div>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-secondary-soft text-secondary"><ArrowRight className="h-5 w-5" /></span>
-          </Card>
-        </Link>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-ink-900">
+            Badges &amp; Certificates
+          </h1>
+          <p className="mt-1 text-sub">
+            Earn verifiable digital certificates as you learn, teach, and review.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-2xl bg-primary-soft px-4 py-2.5 text-sm font-bold text-primary">
+          <Award className="h-5 w-5" />
+          {data.stats.earnedCount} / {data.stats.totalCount} Earned
+        </div>
       </div>
 
-      {/* [M1] Skill Exchange  ·  [M4] Resume Parser */}
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <Link href="/skill-exchange">
-          <Card className="flex items-center gap-5 p-5 transition hover:-translate-y-0.5 hover:shadow-pop">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-[#15803d] text-white"><ArrowLeftRight className="h-8 w-8" /></div>
-            <div className="flex-1"><div className="text-xl font-bold">Swap Skills</div><div className="text-sub">Teach what you know, learn from a matched partner.</div></div>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-success/15 text-[#15803d]"><ArrowRight className="h-5 w-5" /></span>
-          </Card>
-        </Link>
-        <Link href="/resume-parser">
-          <Card className="flex items-center gap-5 p-5 transition hover:-translate-y-0.5 hover:shadow-pop">
-            <div className="grid h-16 w-16 place-items-center rounded-2xl bg-ink-900 text-white"><FileText className="h-8 w-8" /></div>
-            <div className="flex-1"><div className="text-xl font-bold">Become an Instructor</div><div className="text-sub">Upload your resume — AI builds your profile.</div></div>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-ink-900"><ArrowRight className="h-5 w-5" /></span>
-          </Card>
-        </Link>
+      {/* Summary Cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-sub">
+            Certificates Earned
+          </div>
+          <div className="mt-1 text-3xl font-extrabold text-ink-900">
+            {data.stats.earnedCount}
+          </div>
+        </div>
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-sub">
+            Sessions Counted
+          </div>
+          <div className="mt-1 text-3xl font-extrabold text-ink-900">
+            {data.stats.totalSessions}
+          </div>
+        </div>
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-sub">
+            Reviews Written
+          </div>
+          <div className="mt-1 text-3xl font-extrabold text-ink-900">
+            {data.stats.reviewsGiven}
+          </div>
+        </div>
       </div>
 
-      {user && (
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
-          <Card className="p-5">
-            <div className="flex items-center justify-between"><h3>Next session</h3><Link href="/sessions" className="text-sm font-bold text-primary">All sessions</Link></div>
-            {bookings === null ? <Skeleton className="mt-3 h-16" /> : next ? (
-              <div className="mt-3 flex items-center gap-3">
-                <Avatar name={next.instructor.name} size={48} />
-                <div><div className="font-bold">{next.session.title}</div><div className="text-sm text-sub">{fmtDateTime(next.session.startsAt)} · {next.instructor.name}</div></div>
+      {/* Badges Grid */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {data.badges.map((badge) => {
+          const pct = Math.round((badge.progress / badge.target) * 100);
+          return (
+            <div
+              key={badge.id}
+              className={`rounded-3xl bg-white p-6 shadow-sm ring-1 transition ${
+                badge.earned
+                  ? "ring-primary/30 hover:shadow-md"
+                  : "opacity-80 ring-black/5"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`grid h-12 w-12 place-items-center rounded-2xl ${
+                      badge.earned
+                        ? "bg-primary-soft text-primary"
+                        : "bg-ink-100 text-mute"
+                    }`}
+                  >
+                    {badge.earned ? (
+                      <ShieldCheck className="h-6 w-6" />
+                    ) : (
+                      <Lock className="h-5 w-5" />
+                    )}
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wide text-primary">
+                      {badge.category}
+                    </div>
+                    <h2 className="text-lg font-extrabold text-ink-900">
+                      {badge.title}
+                    </h2>
+                  </div>
+                </div>
+                {badge.earned && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Earned
+                  </span>
+                )}
               </div>
-            ) : <p className="mt-3 text-sm text-sub">No upcoming sessions. <Link href="/marketplace" className="font-bold text-primary">Book one →</Link></p>}
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-center justify-between"><h3>Active subscriptions</h3><Link href="/subscriptions" className="text-sm font-bold text-primary">Manage</Link></div>
-            {subs === null ? <Skeleton className="mt-3 h-16" /> : activeSubs.length ? (
-              <ul className="mt-3 space-y-2">{activeSubs.slice(0, 3).map((s) => <li key={s.id}><Link href={`/courses/${s.course.id}/space`} className="flex items-center justify-between rounded-2xl bg-primary-soft/50 px-4 py-2.5 hover:bg-primary-soft"><span className="font-semibold">{s.course.title}</span><span className="text-xs font-bold text-primary">{s.plan.name}</span></Link></li>)}</ul>
-            ) : <p className="mt-3 text-sm text-sub">No active plans yet.</p>}
-          </Card>
+
+              <p className="mt-3 text-sm text-sub">{badge.description}</p>
+
+              {/* Progress bar */}
+              <div className="mt-4">
+                <div className="flex justify-between text-xs font-semibold text-sub">
+                  <span>Progress</span>
+                  <span>
+                    {badge.progress} / {badge.target} ({pct}%)
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-ink-100">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Action */}
+              <div className="mt-5 flex items-center justify-between">
+                {badge.code ? (
+                  <span className="font-mono text-xs font-semibold text-mute">
+                    ID: {badge.code}
+                  </span>
+                ) : (
+                  <span className="text-xs text-mute">Locked</span>
+                )}
+
+                {badge.earned && (
+                  <button
+                    onClick={() => setSelected(badge)}
+                    className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-90"
+                  >
+                    View Certificate
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Printable Certificate Modal */}
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
+          <div className="relative w-full max-w-2xl rounded-3xl bg-white p-8 shadow-2xl print:max-w-none print:rounded-none print:shadow-none">
+            <button
+              onClick={() => setSelected(null)}
+              className="absolute right-4 top-4 rounded-full p-2 text-sub hover:bg-ink-100 print:hidden"
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="rounded-2xl border-4 border-primary/20 p-8 text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary-soft text-primary">
+                <Award className="h-8 w-8" />
+              </div>
+              <div className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-primary">
+                Dexterity Arsenal · Certificate of Achievement
+              </div>
+              <p className="mt-4 text-sm text-sub">This certifies that</p>
+              <div className="mt-1 text-3xl font-extrabold text-ink-900">
+                {data.userName}
+              </div>
+              <p className="mt-3 text-sm text-sub">
+                has earned the verifiable badge
+              </p>
+              <div className="mt-1 text-2xl font-bold text-primary">
+                {selected.title}
+              </div>
+              <p className="mx-auto mt-2 max-w-md text-xs text-sub">
+                {selected.description}
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-black/10 pt-4 text-xs text-sub">
+                <span>
+                  Verification Code:{" "}
+                  <strong className="font-mono text-ink-900">
+                    {selected.code}
+                  </strong>
+                </span>
+                <span>
+                  Issued:{" "}
+                  {selected.issuedAt
+                    ? new Date(selected.issuedAt).toLocaleDateString()
+                    : "—"}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-3 print:hidden">
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded-xl px-4 py-2 text-sm font-semibold text-sub hover:bg-ink-100"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-bold text-white hover:opacity-90"
+              >
+                <Printer className="h-4 w-4" /> Print / Save PDF
+              </button>
+            </div>
+          </div>
         </div>
       )}
-
-      {user?.role === "INSTRUCTOR" && (
-        <Card className="mt-5 flex flex-wrap items-center gap-4 bg-gradient-to-r from-primary to-primary-light p-5 text-white">
-          <Sparkles className="h-8 w-8" /><div className="flex-1"><div className="text-lg font-bold">Instructor tools</div><div className="text-sm text-white/85">Publish availability slots and run your live courses.</div></div>
-          <Link href="/instructor/availability"><Button variant="secondary" size="sm">Availability</Button></Link>
-          <Link href="/instructor/courses"><Button variant="secondary" size="sm">Live courses</Button></Link>
-        </Card>
-      )}
-
-      <h2 className="mb-4 mt-10">Top instructors</h2>
-      <div className="grid gap-5 sm:grid-cols-3">
-        {instructors === null && [0, 1, 2].map((i) => <Skeleton key={i} className="h-36" />)}
-        {instructors?.map((u) => (
-          <Link key={u.id} href={`/instructors/${u.id}`}><Card className="p-5 transition hover:-translate-y-1 hover:shadow-pop">
-            <Avatar name={u.name} size={56} /><div className="mt-3 font-bold">{u.name}</div><div className="text-sm text-mute">{u.headline}</div><div className="mt-1"><Rating avg={u.ratingAvg} count={u.ratingCount} size="sm" /></div>
-          </Card></Link>
-        ))}
-      </div>
-
-      <h2 className="mb-4 mt-10">Live courses</h2>
-      <div className="grid gap-5 sm:grid-cols-3">
-        {courses === null && [0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}
-        {courses?.map((c) => (
-          <Link key={c.id} href={`/courses/${c.id}`}><Card className="p-4 transition hover:-translate-y-1 hover:shadow-pop">
-            <CoverArt title={c.title} color={c.coverColor} skills={c.skills} className="aspect-[16/10] rounded-2xl" />
-            <div className="mt-3 font-bold leading-snug">{c.title}</div>
-            <div className="mt-1 text-sm font-bold text-primary">From ${c.fromPrice}/mo</div>
-          </Card></Link>
-        ))}
-      </div>
     </div>
   );
 }
