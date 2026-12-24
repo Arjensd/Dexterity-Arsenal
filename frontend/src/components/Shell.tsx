@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText, Sparkles, BookOpen,  BarChart3 } from "lucide-react";
+import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText, Sparkles, BookOpen, FolderKanban, BadgeCheck, Briefcase, BarChart3 } from "lucide-react";
 import { Logo } from "./Logo";
-import { Avatar, Badge, Button, cx } from "./ui";,
+import { Avatar, Badge, Button, cx } from "./ui";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { relative } from "@/lib/format";
@@ -17,10 +17,11 @@ const NAV = [
   { href: "/subscriptions", label: "Subscriptions", icon: Crown },
   { href: "/skill-exchange", label: "Skill Exchange", icon: ArrowLeftRight }, // [M1] Member 1
   { href: "/course-marketplace", label: "Courses", icon: BookOpen }, // [M1] Member 1 – Module 2
-  { href: "/instructor/analytics", label: "Analytics", icon: BarChart3 },
- 
+  { href: "/tasks", label: "Tasks", icon: Briefcase }, // [M1] Member 1 – Module 3 (Task-Based Hiring Marketplace)
   { href: "/resume-parser", label: "Resume Parser", icon: FileText }, // [M4] Member 4
+  { href: "/skill-assessment", label: "Skill Assessment", icon: BadgeCheck }, // [M4] Member 4 – Module 1 (Skill Assessment Quiz)
   { href: "/ai-tutor", label: "AI Tutor", icon: Sparkles }, // [M4] Member 4 – Module 2
+  { href: "/projects", label: "My Projects", icon: FolderKanban }, // [M4] Member 4 – Module 3
 ];
 const INSTRUCTOR_NAV = [
   { href: "/instructor/availability", label: "My Availability", icon: CalendarPlus },

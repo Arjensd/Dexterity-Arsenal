@@ -9,7 +9,7 @@
 | `[M2]` | Md. Jubair Hossain (21301573) | #2 Live Course Subscription Model (already in the base) | – |
 
 **Before any demo:** run `./reset-data.sh` once. It creates the new tables and reloads every member's demo data. Then run `./start.sh`.
-**Postman:** the whole collection (folders 0–7) passes: **168 requests / 268 tests**.
+**Postman:** the whole collection (folders 0–11) passes: **285 requests / 449 tests**.
 
 ---
 
@@ -219,7 +219,7 @@ Instructor ► /ai-tutor?mode=instructor ──► /api/course-outlines/* ──
 6. **Save (2.5).**
    - Click **Save as live course** and then **Open the course**. It's a DRAFT in Member 2's **My Live Courses**.
    - Back on the outline, editing is now locked.
-7. **Postman:** run the collection. 168 requests / 268 tests pass; folder 6 is this feature.
+7. **Postman:** run the collection. 285 requests / 449 tests pass; folder 6 is this feature.
 
 ### B5. Likely viva questions
 
