@@ -1,73 +1,257 @@
 "use client";
-// [M1] Member 1 – Amed Rawnak Ishrak Bhuban (22299140)
-// EXTRA FEATURE – Certificates: verify any code (public) + my certificates and the ones ready to claim
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Award, BadgeCheck, Search } from "lucide-react";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { hoursText, type MyCertificates } from "@/lib/certificates";
-import { CertificateButton } from "@/components/course-marketplace/CertificateButton";
-import { Button, Card, EmptyState, inputCls, Skeleton } from "@/components/ui";
 
-export default function Certificates() {
-  const { user, loading } = useAuth();
-  const ready = !loading;
-  const router = useRouter();
-  const [code, setCode] = useState("");
-  const [d, setD] = useState<MyCertificates | null>(null);
-  useEffect(() => { if (ready && user) api<MyCertificates>("/certificates").then(setD).catch(() => setD({ certificates: [], readyToClaim: [] })); }, [ready, user]);
-  const verify = () => { const c = code.trim().toUpperCase(); if (c) router.push(`/certificates/${encodeURIComponent(c)}`); };
+import { useEffect, useState } from "react";
+import { Award, CheckCircle2, Lock, Printer, ShieldCheck, X } from "lucide-react";
+import { api } from "@/lib/api";
+
+type BadgeItem = {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  earned: boolean;
+  progress: number;
+  target: number;
+  code: string | null;
+  issuedAt: string | null;
+};
+
+type CertificatesResponse = {
+  userName: string;
+  role: string;
+  stats: {
+    earnedCount: number;
+    totalCount: number;
+    totalSessions: number;
+    reviewsGiven: number;
+  };
+  badges: BadgeItem[];
+};
+
+export default function CertificatesPage() {
+  const [data, setData] = useState<CertificatesResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState<BadgeItem | null>(null);
+
+  useEffect(() => {
+    api<CertificatesResponse>("/certificates/me")
+      .then(setData)
+      .catch((err) => setError(err?.message || "Failed to load certificates"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="p-6 text-sub">Loading your badges &amp; certificates...</div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="rounded-3xl bg-white p-6 text-danger shadow-sm">
+        {error || "Could not load certificates."}
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-[1120px]">
-      <h1>Certificates</h1>
-      <p className="mt-1 text-sub">Finish every lesson of a course to earn a certificate. Anyone can check a certificate with its code.</p>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-ink-900">
+            Badges &amp; Certificates
+          </h1>
+          <p className="mt-1 text-sub">
+            Earn verifiable digital certificates as you learn, teach, and review.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-2xl bg-primary-soft px-4 py-2.5 text-sm font-bold text-primary">
+          <Award className="h-5 w-5" />
+          {data.stats.earnedCount} / {data.stats.totalCount} Earned
+        </div>
+      </div>
 
-      <Card className="mt-6 p-6">
-        <div className="flex items-center gap-2 font-bold"><BadgeCheck className="h-5 w-5 text-success" /> Verify a certificate</div>
-        <p className="text-sm text-sub">Employers and clients can type the code printed on a certificate, e.g. <span className="font-mono">DA-2026-LNA7JS</span>.</p>
-        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); verify(); }}>
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="DA-2026-XXXXXX" className={`${inputCls} font-mono uppercase`} aria-label="Certificate code" />
-          <Button type="submit" disabled={!code.trim()}><Search className="h-4 w-4" /> Verify</Button>
-        </form>
-      </Card>
+      {/* Summary Cards */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-sub">
+            Certificates Earned
+          </div>
+          <div className="mt-1 text-3xl font-extrabold text-ink-900">
+            {data.stats.earnedCount}
+          </div>
+        </div>
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-sub">
+            Sessions Counted
+          </div>
+          <div className="mt-1 text-3xl font-extrabold text-ink-900">
+            {data.stats.totalSessions}
+          </div>
+        </div>
+        <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+          <div className="text-xs font-semibold uppercase tracking-wide text-sub">
+            Reviews Written
+          </div>
+          <div className="mt-1 text-3xl font-extrabold text-ink-900">
+            {data.stats.reviewsGiven}
+          </div>
+        </div>
+      </div>
 
-      {user && (
-        <>
-          {d?.readyToClaim.length ? (
-            <Card className="mt-5 border border-[#f59e0b]/40 bg-[#fff7ed] p-5">
-              <div className="flex items-center gap-2 font-bold text-[#c2410c]"><Award className="h-5 w-5" /> Ready to claim</div>
-              <div className="mt-3 space-y-2">
-                {d.readyToClaim.map((r) => (
-                  <div key={r.courseId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
-                    <span className="font-semibold text-ink-900">You completed &ldquo;{r.courseTitle}&rdquo; 🎉</span>
-                    <CertificateButton courseId={r.courseId} />
+      {/* Badges Grid */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {data.badges.map((badge) => {
+          const pct = Math.round((badge.progress / badge.target) * 100);
+          return (
+            <div
+              key={badge.id}
+              className={`rounded-3xl bg-white p-6 shadow-sm ring-1 transition ${
+                badge.earned
+                  ? "ring-primary/30 hover:shadow-md"
+                  : "opacity-80 ring-black/5"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`grid h-12 w-12 place-items-center rounded-2xl ${
+                      badge.earned
+                        ? "bg-primary-soft text-primary"
+                        : "bg-ink-100 text-mute"
+                    }`}
+                  >
+                    {badge.earned ? (
+                      <ShieldCheck className="h-6 w-6" />
+                    ) : (
+                      <Lock className="h-5 w-5" />
+                    )}
                   </div>
-                ))}
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wide text-primary">
+                      {badge.category}
+                    </div>
+                    <h2 className="text-lg font-extrabold text-ink-900">
+                      {badge.title}
+                    </h2>
+                  </div>
+                </div>
+                {badge.earned && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Earned
+                  </span>
+                )}
               </div>
-            </Card>
-          ) : null}
 
-          <h3 className="mt-8 text-lg font-bold">My certificates</h3>
-          {!d ? <Skeleton className="mt-3 h-32 rounded-3xl" /> : d.certificates.length === 0 ? (
-            <div className="mt-3"><EmptyState title="No certificates yet" hint="Complete every lesson of a course in My Learning to earn one." action={<Link href="/course-marketplace/learning" className="font-bold text-primary">Go to My Learning →</Link>} /></div>
-          ) : (
-            <div className="mt-3 grid gap-4 md:grid-cols-2">
-              {d.certificates.map((c) => (
-                <Link key={c.code} href={`/certificates/${c.code}`} className="group flex items-center gap-4 rounded-3xl bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
-                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#f59e0b] to-[#f97316] text-white"><Award className="h-7 w-7" /></span>
-                  <div className="min-w-0">
-                    <div className="truncate font-bold text-ink-900 group-hover:text-primary">{c.courseTitle}</div>
-                    <div className="text-xs text-sub">{c.lessons} lessons · {hoursText(c.totalMinutes)} · issued {new Date(c.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div>
-                    <div className="mt-1 font-mono text-xs font-bold text-primary">{c.code}</div>
-                  </div>
-                </Link>
-              ))}
+              <p className="mt-3 text-sm text-sub">{badge.description}</p>
+
+              {/* Progress bar */}
+              <div className="mt-4">
+                <div className="flex justify-between text-xs font-semibold text-sub">
+                  <span>Progress</span>
+                  <span>
+                    {badge.progress} / {badge.target} ({pct}%)
+                  </span>
+                </div>
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-ink-100">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Action */}
+              <div className="mt-5 flex items-center justify-between">
+                {badge.code ? (
+                  <span className="font-mono text-xs font-semibold text-mute">
+                    ID: {badge.code}
+                  </span>
+                ) : (
+                  <span className="text-xs text-mute">Locked</span>
+                )}
+
+                {badge.earned && (
+                  <button
+                    onClick={() => setSelected(badge)}
+                    className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-90"
+                  >
+                    View Certificate
+                  </button>
+                )}
+              </div>
             </div>
-          )}
-        </>
+          );
+        })}
+      </div>
+
+      {/* Printable Certificate Modal */}
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
+          <div className="relative w-full max-w-2xl rounded-3xl bg-white p-8 shadow-2xl print:max-w-none print:rounded-none print:shadow-none">
+            <button
+              onClick={() => setSelected(null)}
+              className="absolute right-4 top-4 rounded-full p-2 text-sub hover:bg-ink-100 print:hidden"
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="rounded-2xl border-4 border-primary/20 p-8 text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary-soft text-primary">
+                <Award className="h-8 w-8" />
+              </div>
+              <div className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-primary">
+                Dexterity Arsenal · Certificate of Achievement
+              </div>
+              <p className="mt-4 text-sm text-sub">This certifies that</p>
+              <div className="mt-1 text-3xl font-extrabold text-ink-900">
+                {data.userName}
+              </div>
+              <p className="mt-3 text-sm text-sub">
+                has earned the verifiable badge
+              </p>
+              <div className="mt-1 text-2xl font-bold text-primary">
+                {selected.title}
+              </div>
+              <p className="mx-auto mt-2 max-w-md text-xs text-sub">
+                {selected.description}
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-black/10 pt-4 text-xs text-sub">
+                <span>
+                  Verification Code:{" "}
+                  <strong className="font-mono text-ink-900">
+                    {selected.code}
+                  </strong>
+                </span>
+                <span>
+                  Issued:{" "}
+                  {selected.issuedAt
+                    ? new Date(selected.issuedAt).toLocaleDateString()
+                    : "—"}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-3 print:hidden">
+              <button
+                onClick={() => setSelected(null)}
+                className="rounded-xl px-4 py-2 text-sm font-semibold text-sub hover:bg-ink-100"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-bold text-white hover:opacity-90"
+              >
+                <Printer className="h-4 w-4" /> Print / Save PDF
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
