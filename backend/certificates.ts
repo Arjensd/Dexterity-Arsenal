@@ -2,7 +2,7 @@ import { Router } from "express";
 import crypto from "crypto";
 import { requireAuth } from "../middleware/auth";
 import { prisma } from "../lib/prisma";
-
+import { ok } from "../lib/http";
 const router = Router();
 
 // Helper to create a deterministic, verifiable code without needing a new DB table
@@ -87,7 +87,7 @@ router.get("/me", requireAuth, async (req, res, next) => {
       },
     ];
 
-    res.json({
+    ok(res, {
       userName: user.name,
       role: user.role,
       stats: {
