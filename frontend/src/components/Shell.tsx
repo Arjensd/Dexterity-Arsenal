@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText, Sparkles, BookOpen, FolderKanban, BadgeCheck, Briefcase } from "lucide-react";
+import { Bell, CalendarDays, CalendarPlus, Crown, Home, LogOut, Search, Store, Repeat, GraduationCap, ArrowLeftRight, FileText, Sparkles, BookOpen, FolderKanban, BadgeCheck, Briefcase,BarChart3 } from "lucide-react";
 import { Logo } from "./Logo";
 import { Avatar, Badge, Button, cx } from "./ui";
 import { useAuth } from "@/lib/auth";
