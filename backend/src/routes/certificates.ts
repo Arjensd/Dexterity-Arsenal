@@ -76,11 +76,11 @@ r.get("/me", async (req, res, next) => {
 
     const [sessionsAsLearner, sessionsAsInstructor, reviewsGiven] =
       await Promise.all([
-        prisma.booking.count({ where: { learnerId: userId } }).catch(() => 0),
-        prisma.sessionSlot
+        prisma.sessionBooking.count({ where: { learnerId: userId } }).catch(() => 0),
+        prisma.availabilitySlot
           .count({ where: { instructorId: userId } })
           .catch(() => 0),
-        prisma.review.count({ where: { authorId: userId } }).catch(() => 0),
+        prisma.review.count({ where: { reviewerId: userId } }).catch(() => 0),
       ]);
 
     const totalSessions = sessionsAsLearner + sessionsAsInstructor;
@@ -132,7 +132,7 @@ r.get("/me", async (req, res, next) => {
       },
     ];
 
-    res.json({
+    ok(res, {
       userName: user.name,
       role: user.role,
       stats: {
