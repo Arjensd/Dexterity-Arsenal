@@ -20,12 +20,15 @@ const NAV = [
   { href: "/tasks", label: "Tasks", icon: Briefcase }, // [M1] Member 1 – Module 3 (Task-Based Hiring Marketplace)
   { href: "/resume-parser", label: "Resume Parser", icon: FileText }, // [M4] Member 4
   { href: "/skill-assessment", label: "Skill Assessment", icon: BadgeCheck }, // [M4] Member 4 – Module 1 (Skill Assessment Quiz)
+  { href: "/badges", label: "Badges", icon: BadgeCheck },
   { href: "/ai-tutor", label: "AI Tutor", icon: Sparkles }, // [M4] Member 4 – Module 2
   { href: "/projects", label: "My Projects", icon: FolderKanban }, // [M4] Member 4 – Module 3
 ];
 const INSTRUCTOR_NAV = [
   { href: "/instructor/availability", label: "My Availability", icon: CalendarPlus },
   { href: "/instructor/courses", label: "My Live Courses", icon: GraduationCap },
+  { href: "/instructor/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/badges", label: "Badges", icon: BadgeCheck },
 ];
 
 function useOutside(close: () => void) {
